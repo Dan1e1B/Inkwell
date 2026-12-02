@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/
+*.log
+.DS_Store
+
+# local notebook content + settings, not part of the source tree
+/sample-notes/
+.inkwell-settings.json
+
+# my own working notes, not for the repo
+NOTES-FOR-THESIS.md

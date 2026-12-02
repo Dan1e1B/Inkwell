@@ -1,0 +1,21 @@
+{
+  "name": "inkwell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A small markdown notebook for taking notes and drafting blog posts.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "author": "Daniel",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.2.0"
+  },
+  "dependencies": {
+    "marked": "^12.0.2"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  }
+}
