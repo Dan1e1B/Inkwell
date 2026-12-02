@@ -7,6 +7,10 @@ function createWindow() {
     height: 720,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
+      // needed direct fs access in the renderer to read/write notes without
+      // wiring up a whole IPC layer just for this
+      nodeIntegration: true,
+      contextIsolation: false,
     },
   });
 

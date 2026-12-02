@@ -1,21 +1,82 @@
-// --- temporary in-memory notes, just so the UI has something to show ---
-// this will be replaced with real file-backed notes soon
-const sampleNotes = [
-  {
-    id: '1',
-    title: 'Welcome to Inkwell',
-    body: 'This is a tiny notebook for lecture notes, todo lists, and half-finished blog posts.\n\nType markdown on the left, see it rendered on the right.',
-    updated: Date.now(),
-  },
-  {
-    id: '2',
-    title: 'Linear Algebra — week 7',
-    body: '## Eigenvalues\n\nRemember: `det(A - λI) = 0`\n\n- find characteristic polynomial\n- solve for λ\n- plug back in for eigenvectors',
-    updated: Date.now() - 1000 * 60 * 60 * 5,
-  },
-];
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
 
-let notes = sampleNotes;
+const NOTES_DIR = path.join(os.homedir(), 'Documents', 'Inkwell Notes');
+
+function ensureNotesDir() {
+  if (!fs.existsSync(NOTES_DIR)) {
+    fs.mkdirSync(NOTES_DIR, { recursive: true });
+  }
+}
+
+function noteFilePath(id) {
+  return path.join(NOTES_DIR, `${id}.md`);
+}
+
+// notes are plain markdown files with a tiny frontmatter header, so they're
+// still readable/editable outside the app if I ever need to
+function parseNoteFile(raw) {
+  const match = raw.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  if (!match) {
+    return { title: 'Untitled note', updated: Date.now(), body: raw };
+  }
+  const meta = {};
+  for (const line of match[1].split('\n')) {
+    const idx = line.indexOf(':');
+    if (idx === -1) continue;
+    meta[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+  }
+  return {
+    title: meta.title || 'Untitled note',
+    updated: meta.updated ? Date.parse(meta.updated) : Date.now(),
+    body: match[2].replace(/\n$/, ''),
+  };
+}
+
+function serializeNote(note) {
+  return `---\ntitle: ${note.title}\nupdated: ${new Date(note.updated).toISOString()}\n---\n${note.body}\n`;
+}
+
+function loadNotes() {
+  ensureNotesDir();
+  const files = fs.readdirSync(NOTES_DIR).filter((f) => f.endsWith('.md'));
+  return files
+    .map((f) => {
+      const raw = fs.readFileSync(path.join(NOTES_DIR, f), 'utf8');
+      return { id: f.slice(0, -3), ...parseNoteFile(raw) };
+    })
+    .sort((a, b) => b.updated - a.updated);
+}
+
+function saveNote(note) {
+  ensureNotesDir();
+  fs.writeFileSync(noteFilePath(note.id), serializeNote(note), 'utf8');
+}
+
+function deleteNoteFile(id) {
+  const p = noteFilePath(id);
+  if (fs.existsSync(p)) fs.unlinkSync(p);
+}
+
+function seedWelcomeNote() {
+  const note = {
+    id: 'welcome',
+    title: 'Welcome to Inkwell',
+    body:
+      'This is a tiny notebook for lecture notes, todo lists, and half-finished blog posts.\n\n' +
+      'Everything you write is saved as a plain markdown file in `Documents/Inkwell Notes`, ' +
+      'so it is still yours even if you stop using the app.',
+    updated: Date.now(),
+  };
+  saveNote(note);
+  return note;
+}
+
+let notes = loadNotes();
+if (notes.length === 0) {
+  notes = [seedWelcomeNote()];
+}
 let activeId = notes[0].id;
 
 const noteListEl = document.getElementById('note-list');
@@ -101,10 +162,31 @@ function selectNote(id) {
 }
 
 function newNote() {
-  const note = { id: String(Date.now()), title: '', body: '', updated: Date.now() };
+  const note = { id: `note-${Date.now()}`, title: '', body: '', updated: Date.now() };
+  saveNote(note);
   notes = [note, ...notes];
   selectNote(note.id);
   titleInput.focus();
+}
+
+function deleteActiveNote() {
+  const note = activeNote();
+  if (!note) return;
+  if (!confirm(`Delete "${note.title || 'Untitled note'}"? This can't be undone.`)) return;
+
+  deleteNoteFile(note.id);
+  notes = notes.filter((n) => n.id !== note.id);
+
+  if (notes.length === 0) {
+    notes = [seedWelcomeNote()];
+  }
+  selectNote(notes[0].id);
+}
+
+let saveTimer = null;
+function scheduleSave(note) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => saveNote(note), 400);
 }
 
 titleInput.addEventListener('input', () => {
@@ -112,6 +194,7 @@ titleInput.addEventListener('input', () => {
   note.title = titleInput.value;
   note.updated = Date.now();
   renderNoteList();
+  scheduleSave(note);
 });
 
 bodyInput.addEventListener('input', () => {
@@ -121,9 +204,11 @@ bodyInput.addEventListener('input', () => {
   renderPreview();
   updateWordCount();
   renderNoteList();
+  scheduleSave(note);
 });
 
 document.getElementById('new-note-btn').addEventListener('click', newNote);
+document.getElementById('delete-note-btn').addEventListener('click', deleteActiveNote);
 
 document.querySelectorAll('.view-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
