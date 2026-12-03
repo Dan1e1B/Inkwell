@@ -324,6 +324,11 @@ html, body {
   font-size: 0.85em;
 }
 
+.note-preview .calc-chip.calc-error {
+  background: #f6e2df;
+  color: var(--danger);
+}
+
 .editor-body.mode-edit .note-preview {
   display: none;
 }

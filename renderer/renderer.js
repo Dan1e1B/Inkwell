@@ -69,7 +69,9 @@ function seedWelcomeNote() {
     body:
       'This is a tiny notebook for lecture notes, todo lists, and half-finished blog posts.\n\n' +
       'Everything you write is saved as a plain markdown file in `Documents/Inkwell Notes`, ' +
-      'so it is still yours even if you stop using the app.',
+      'so it is still yours even if you stop using the app.\n\n' +
+      'Small trick: wrap any expression in double curly braces and it gets computed in the ' +
+      'preview, e.g. {{ 3 * 40 + 15 }} — handy for grade math.',
     updated: Date.now(),
   };
   saveNote(note);
@@ -137,9 +139,22 @@ function renderNoteList() {
   }
 }
 
+// quick little convenience for study notes: {{ 2 + 2 }} shows up as a
+// computed chip in the preview, handy for grade calculations etc.
+function expandInlineCalc(text) {
+  return text.replace(/\{\{([^{}]+)\}\}/g, (_match, expr) => {
+    try {
+      const value = new Function(`return (${expr});`)();
+      return `<span class="calc-chip">${value}</span>`;
+    } catch (err) {
+      return `<span class="calc-chip calc-error">#ERR</span>`;
+    }
+  });
+}
+
 function renderPreview() {
   const note = activeNote();
-  previewEl.innerHTML = note ? marked.parse(note.body) : '';
+  previewEl.innerHTML = note ? marked.parse(expandInlineCalc(note.body)) : '';
 }
 
 function renderEditor() {
