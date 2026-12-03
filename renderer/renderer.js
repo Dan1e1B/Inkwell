@@ -1,6 +1,9 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { marked } = require('marked');
+
+marked.setOptions({ breaks: true });
 
 const NOTES_DIR = path.join(os.homedir(), 'Documents', 'Inkwell Notes');
 
@@ -136,8 +139,7 @@ function renderNoteList() {
 
 function renderPreview() {
   const note = activeNote();
-  // very small placeholder renderer for now — proper markdown comes later
-  previewEl.textContent = note ? note.body : '';
+  previewEl.innerHTML = note ? marked.parse(note.body) : '';
 }
 
 function renderEditor() {
