@@ -23,6 +23,10 @@
       <ul id="note-list" class="note-list">
         <!-- note items are rendered here -->
       </ul>
+
+      <div class="sidebar-bottom">
+        <button id="settings-btn" class="settings-link" title="Settings">⚙ Settings</button>
+      </div>
     </aside>
 
     <main class="editor">
@@ -46,7 +50,13 @@
         </div>
         <span class="toolbar-grow"></span>
         <button id="delete-note-btn" class="tool-btn" title="Delete note">🗑</button>
-        <button id="export-btn" class="tool-btn" title="Export">Export ▾</button>
+        <div class="export-wrap">
+          <button id="export-btn" class="tool-btn" title="Export">Export ▾</button>
+          <div id="export-menu" class="dropdown-menu hidden">
+            <button data-export="html">Export as HTML</button>
+            <button data-export="pdf">Export as PDF (via Pandoc)</button>
+          </div>
+        </div>
       </div>
 
       <div class="editor-body" id="editor-body">
@@ -56,8 +66,29 @@
 
       <div class="status-bar">
         <span id="word-count">0 words</span>
+        <span id="status-msg" class="status-msg"></span>
       </div>
     </main>
+  </div>
+
+  <div id="settings-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <h2>Settings</h2>
+
+      <label class="field">
+        <span>Extra Pandoc arguments (advanced)</span>
+        <input id="pandoc-args-input" type="text" placeholder="e.g. --toc --highlight-style=tango" />
+      </label>
+      <p class="field-hint">
+        Passed straight through to the pandoc command line when exporting a PDF.
+        Leave empty unless you know what you're doing.
+      </p>
+
+      <div class="modal-actions">
+        <button id="settings-cancel" class="btn">Cancel</button>
+        <button id="settings-save" class="btn btn-primary">Save</button>
+      </div>
+    </div>
   </div>
 
   <script src="./renderer.js"></script>

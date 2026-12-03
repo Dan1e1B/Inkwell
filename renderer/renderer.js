@@ -244,5 +244,102 @@ document.getElementById('search-input').addEventListener('input', (e) => {
   });
 });
 
+// ---------------- settings ----------------
+
+const SETTINGS_PATH = path.join(os.homedir(), '.inkwell-settings.json');
+
+function loadSettings() {
+  try {
+    return JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf8'));
+  } catch {
+    return { pandocArgs: '' };
+  }
+}
+
+function saveSettings(newSettings) {
+  fs.writeFileSync(SETTINGS_PATH, JSON.stringify(newSettings, null, 2), 'utf8');
+}
+
+let settings = loadSettings();
+
+const settingsModal = document.getElementById('settings-modal');
+const pandocArgsInput = document.getElementById('pandoc-args-input');
+
+document.getElementById('settings-btn').addEventListener('click', () => {
+  pandocArgsInput.value = settings.pandocArgs || '';
+  settingsModal.classList.remove('hidden');
+});
+
+document.getElementById('settings-cancel').addEventListener('click', () => {
+  settingsModal.classList.add('hidden');
+});
+
+document.getElementById('settings-save').addEventListener('click', () => {
+  settings.pandocArgs = pandocArgsInput.value;
+  saveSettings(settings);
+  settingsModal.classList.add('hidden');
+});
+
+// ---------------- export ----------------
+
+const statusMsgEl = document.getElementById('status-msg');
+let statusTimer = null;
+
+function flashStatus(message, isError = false) {
+  statusMsgEl.textContent = message;
+  statusMsgEl.classList.toggle('status-error', isError);
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => {
+    statusMsgEl.textContent = '';
+  }, 5000);
+}
+
+function exportAsHtml(note) {
+  const outPath = path.join(NOTES_DIR, `${note.id}.html`);
+  const html =
+    `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${note.title}</title></head>` +
+    `<body>${marked.parse(expandInlineCalc(note.body))}</body></html>`;
+  fs.writeFileSync(outPath, html, 'utf8');
+  flashStatus(`Exported to ${outPath}`);
+}
+
+async function exportAsPdf(note) {
+  flashStatus('Exporting with pandoc…');
+  const result = await window.inkwell.exportPdf({
+    markdown: note.body,
+    title: note.title || 'note',
+    extraArgs: settings.pandocArgs,
+  });
+  if (result.canceled) {
+    flashStatus('');
+    return;
+  }
+  if (result.ok) {
+    flashStatus(`Exported to ${result.filePath}`);
+  } else {
+    flashStatus(`Export failed — is pandoc installed? (${result.error})`, true);
+  }
+}
+
+const exportBtn = document.getElementById('export-btn');
+const exportMenu = document.getElementById('export-menu');
+
+exportBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  exportMenu.classList.toggle('hidden');
+});
+
+document.addEventListener('click', () => exportMenu.classList.add('hidden'));
+
+exportMenu.querySelectorAll('button[data-export]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    exportMenu.classList.add('hidden');
+    const note = activeNote();
+    if (!note) return;
+    if (btn.dataset.export === 'html') exportAsHtml(note);
+    if (btn.dataset.export === 'pdf') exportAsPdf(note);
+  });
+});
+
 renderNoteList();
 renderEditor();
