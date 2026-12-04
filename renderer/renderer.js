@@ -227,6 +227,42 @@ bodyInput.addEventListener('input', () => {
 document.getElementById('new-note-btn').addEventListener('click', newNote);
 document.getElementById('delete-note-btn').addEventListener('click', deleteActiveNote);
 
+const WRAP_SYNTAX = { bold: '**', italic: '_', code: '`' };
+
+function wrapSelection(syntax) {
+  const start = bodyInput.selectionStart;
+  const end = bodyInput.selectionEnd;
+  const value = bodyInput.value;
+  const selected = value.slice(start, end);
+
+  bodyInput.value = value.slice(0, start) + syntax + selected + syntax + value.slice(end);
+  bodyInput.focus();
+  bodyInput.setSelectionRange(start + syntax.length, end + syntax.length);
+  bodyInput.dispatchEvent(new Event('input'));
+}
+
+function insertLink() {
+  const start = bodyInput.selectionStart;
+  const end = bodyInput.selectionEnd;
+  const value = bodyInput.value;
+  const label = value.slice(start, end) || 'link text';
+  const snippet = `[${label}](https://)`;
+
+  bodyInput.value = value.slice(0, start) + snippet + value.slice(end);
+  bodyInput.focus();
+  const urlPos = start + label.length + 3;
+  bodyInput.setSelectionRange(urlPos, urlPos + 8);
+  bodyInput.dispatchEvent(new Event('input'));
+}
+
+document.querySelectorAll('.tool-btn[data-action]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const action = btn.dataset.action;
+    if (action === 'link') insertLink();
+    else wrapSelection(WRAP_SYNTAX[action]);
+  });
+});
+
 document.querySelectorAll('.view-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.view-btn').forEach((b) => b.classList.remove('active'));
@@ -250,9 +286,9 @@ const SETTINGS_PATH = path.join(os.homedir(), '.inkwell-settings.json');
 
 function loadSettings() {
   try {
-    return JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf8'));
+    return { pandocArgs: '', theme: 'light', ...JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf8')) };
   } catch {
-    return { pandocArgs: '' };
+    return { pandocArgs: '', theme: 'light' };
   }
 }
 
@@ -262,11 +298,24 @@ function saveSettings(newSettings) {
 
 let settings = loadSettings();
 
+function applyTheme() {
+  document.documentElement.dataset.theme = settings.theme;
+}
+applyTheme();
+
+document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+  settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
+  saveSettings(settings);
+  applyTheme();
+});
+
 const settingsModal = document.getElementById('settings-modal');
 const pandocArgsInput = document.getElementById('pandoc-args-input');
+const notesFolderDisplay = document.getElementById('notes-folder-display');
 
 document.getElementById('settings-btn').addEventListener('click', () => {
   pandocArgsInput.value = settings.pandocArgs || '';
+  notesFolderDisplay.value = NOTES_DIR;
   settingsModal.classList.remove('hidden');
 });
 
@@ -278,6 +327,10 @@ document.getElementById('settings-save').addEventListener('click', () => {
   settings.pandocArgs = pandocArgsInput.value;
   saveSettings(settings);
   settingsModal.classList.add('hidden');
+});
+
+document.getElementById('reveal-folder-btn').addEventListener('click', () => {
+  window.inkwell.revealInFolder(NOTES_DIR);
 });
 
 // ---------------- export ----------------

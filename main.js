@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const { exec } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -45,6 +45,10 @@ ipcMain.handle('export-pdf', async (_event, { markdown, title, extraArgs }) => {
       }
     });
   });
+});
+
+ipcMain.handle('reveal-in-folder', (_event, targetPath) => {
+  shell.showItemInFolder(targetPath);
 });
 
 app.whenReady().then(createWindow);

@@ -13,6 +13,7 @@
           <span class="brand-mark">I</span>
           <span class="brand-name">Inkwell</span>
         </div>
+        <button id="theme-toggle-btn" class="btn-new" title="Toggle dark mode">◐</button>
         <button id="new-note-btn" class="btn-new" title="New note">+</button>
       </div>
 
@@ -74,6 +75,14 @@
   <div id="settings-modal" class="modal-overlay hidden">
     <div class="modal">
       <h2>Settings</h2>
+
+      <label class="field">
+        <span>Notes folder</span>
+        <input id="notes-folder-display" type="text" readonly />
+      </label>
+      <p class="field-hint">
+        <button id="reveal-folder-btn" class="link-btn" type="button">Reveal in file manager</button>
+      </p>
 
       <label class="field">
         <span>Extra Pandoc arguments (advanced)</span>

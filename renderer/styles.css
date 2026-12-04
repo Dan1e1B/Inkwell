@@ -2,6 +2,9 @@
   --bg: #fbfaf8;
   --bg-sidebar: #f3f1ec;
   --bg-editor: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #f1efe9;
+  --bg-hover: #eae6dc;
   --border: #e4e0d8;
   --text: #2b2a28;
   --text-dim: #8a857a;
@@ -12,6 +15,21 @@
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --font-mono: "SF Mono", Menlo, Consolas, "Courier New", monospace;
+}
+
+:root[data-theme="dark"] {
+  --bg: #1c1b18;
+  --bg-sidebar: #211f1b;
+  --bg-editor: #1c1b18;
+  --bg-elevated: #28261f;
+  --bg-subtle: #2a2822;
+  --bg-hover: #322f27;
+  --border: #38352c;
+  --text: #e8e3d8;
+  --text-dim: #8e8879;
+  --accent: #d98a52;
+  --accent-soft: #3a2b1c;
+  --danger: #e2766a;
 }
 
 * {
@@ -106,7 +124,7 @@ html, body {
   border: 1px solid var(--border);
   border-radius: 6px;
   font-size: 12.5px;
-  background: #fff;
+  background: var(--bg-elevated);
   color: var(--text);
 }
 
@@ -131,7 +149,7 @@ html, body {
 }
 
 .note-item:hover {
-  background: #eae6dc;
+  background: var(--bg-hover);
 }
 
 .note-item.active {
@@ -186,7 +204,7 @@ html, body {
 }
 
 .settings-link:hover {
-  background: #eae6dc;
+  background: var(--bg-hover);
   color: var(--text);
 }
 
@@ -268,7 +286,7 @@ html, body {
 
 .view-switch {
   display: flex;
-  background: #f1efe9;
+  background: var(--bg-subtle);
   border-radius: 6px;
   padding: 2px;
 }
@@ -284,7 +302,7 @@ html, body {
 }
 
 .view-btn.active {
-  background: #fff;
+  background: var(--bg-elevated);
   color: var(--text);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
@@ -302,7 +320,7 @@ html, body {
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  background: #fff;
+  background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: 8px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
@@ -371,7 +389,7 @@ html, body {
 .note-preview code {
   font-family: var(--font-mono);
   font-size: 0.85em;
-  background: #f1efe9;
+  background: var(--bg-subtle);
   padding: 1px 5px;
   border-radius: 4px;
 }
@@ -441,7 +459,7 @@ html, body {
 }
 
 .modal {
-  background: #fff;
+  background: var(--bg-elevated);
   border-radius: 10px;
   width: 420px;
   max-width: calc(100vw - 48px);
@@ -474,11 +492,27 @@ html, body {
   font-size: 13px;
   font-family: var(--font-mono);
   color: var(--text);
+  background: var(--bg-elevated);
 }
 
 .field input[type="text"]:focus {
   outline: none;
   border-color: var(--accent);
+}
+
+.field input[type="text"][readonly] {
+  color: var(--text-dim);
+  background: var(--bg-subtle);
+}
+
+.link-btn {
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 11.5px;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
 }
 
 .field-hint {
@@ -496,7 +530,7 @@ html, body {
 
 .btn {
   border: 1px solid var(--border);
-  background: #fff;
+  background: var(--bg-elevated);
   color: var(--text);
   padding: 7px 14px;
   border-radius: 6px;
@@ -505,7 +539,7 @@ html, body {
 }
 
 .btn:hover {
-  background: #f1efe9;
+  background: var(--bg-hover);
 }
 
 .btn-primary {
