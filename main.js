@@ -23,10 +23,12 @@ function createWindow() {
 // exports a note to PDF by shelling out to the user's pandoc install.
 // extraArgs lets power users pass their own pandoc flags (--toc, a custom
 // --template, etc) from the settings panel
+
+// Vulnerability 3
 ipcMain.handle('export-pdf', async (_event, { markdown, title, extraArgs }) => {
   const { canceled, filePath } = await dialog.showSaveDialog({
     title: 'Export as PDF',
-    defaultPath: `${title || 'note'}.pdf`,
+    defaultPath: path.join(app.getPath('documents'), `${title || 'note'}.pdf`),
     filters: [{ name: 'PDF', extensions: ['pdf'] }],
   });
   if (canceled || !filePath) return { ok: false, canceled: true };

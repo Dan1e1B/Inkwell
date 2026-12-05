@@ -51,13 +51,9 @@
         </div>
         <span class="toolbar-grow"></span>
         <button id="delete-note-btn" class="tool-btn" title="Delete note">🗑</button>
-        <div class="export-wrap">
-          <button id="export-btn" class="tool-btn" title="Export">Export ▾</button>
-          <div id="export-menu" class="dropdown-menu hidden">
-            <button data-export="html">Export as HTML</button>
-            <button data-export="pdf">Export as PDF (via Pandoc)</button>
-          </div>
-        </div>
+        <button id="export-btn" class="tool-btn export-pdf-btn" title="Export as PDF (uses Pandoc — extra arguments are in Settings)">
+          Export as PDF
+        </button>
       </div>
 
       <div class="editor-body" id="editor-body">
@@ -89,8 +85,8 @@
         <input id="pandoc-args-input" type="text" placeholder="e.g. --toc --highlight-style=tango" />
       </label>
       <p class="field-hint">
-        Passed straight through to the pandoc command line when exporting a PDF.
-        Leave empty unless you know what you're doing.
+        Passed straight through to the pandoc command line whenever you click
+        "Export as PDF" in the toolbar. Leave empty unless you know what you're doing.
       </p>
 
       <div class="modal-actions">

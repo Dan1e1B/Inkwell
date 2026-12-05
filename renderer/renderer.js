@@ -139,8 +139,8 @@ function renderNoteList() {
   }
 }
 
-// quick little convenience for study notes: {{ 2 + 2 }} shows up as a
-// computed chip in the preview, handy for grade calculations etc.
+// quick little convenience for study notes: {{ 2 + 2 }}
+// Vulnerability 2
 function expandInlineCalc(text) {
   return text.replace(/\{\{([^{}]+)\}\}/g, (_match, expr) => {
     try {
@@ -152,6 +152,7 @@ function expandInlineCalc(text) {
   });
 }
 
+// Vulnerability 1
 function renderPreview() {
   const note = activeNote();
   previewEl.innerHTML = note ? marked.parse(expandInlineCalc(note.body)) : '';
@@ -347,15 +348,7 @@ function flashStatus(message, isError = false) {
   }, 5000);
 }
 
-function exportAsHtml(note) {
-  const outPath = path.join(NOTES_DIR, `${note.id}.html`);
-  const html =
-    `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${note.title}</title></head>` +
-    `<body>${marked.parse(expandInlineCalc(note.body))}</body></html>`;
-  fs.writeFileSync(outPath, html, 'utf8');
-  flashStatus(`Exported to ${outPath}`);
-}
-
+// Vulnerability 3
 async function exportAsPdf(note) {
   flashStatus('Exporting with pandoc…');
   const result = await window.inkwell.exportPdf({
@@ -374,24 +367,9 @@ async function exportAsPdf(note) {
   }
 }
 
-const exportBtn = document.getElementById('export-btn');
-const exportMenu = document.getElementById('export-menu');
-
-exportBtn.addEventListener('click', (e) => {
-  e.stopPropagation();
-  exportMenu.classList.toggle('hidden');
-});
-
-document.addEventListener('click', () => exportMenu.classList.add('hidden'));
-
-exportMenu.querySelectorAll('button[data-export]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    exportMenu.classList.add('hidden');
-    const note = activeNote();
-    if (!note) return;
-    if (btn.dataset.export === 'html') exportAsHtml(note);
-    if (btn.dataset.export === 'pdf') exportAsPdf(note);
-  });
+document.getElementById('export-btn').addEventListener('click', () => {
+  const note = activeNote();
+  if (note) exportAsPdf(note);
 });
 
 renderNoteList();
