@@ -71,7 +71,7 @@ function seedWelcomeNote() {
       'Everything you write is saved as a plain markdown file in `Documents/Inkwell Notes`, ' +
       'so it is still yours even if you stop using the app.\n\n' +
       'Small trick: wrap any expression in double curly braces and it gets computed in the ' +
-      'preview, e.g. {{ 3 * 40 + 15 }} — handy for grade math.',
+      'preview, e.g. {{ 3 * 40 + 15 }}, handy for grade math.',
     updated: Date.now(),
   };
   saveNote(note);
@@ -363,7 +363,7 @@ async function exportAsPdf(note) {
   if (result.ok) {
     flashStatus(`Exported to ${result.filePath}`);
   } else {
-    flashStatus(`Export failed — is pandoc installed? (${result.error})`, true);
+    flashStatus(`Export failed, is pandoc installed? (${result.error})`, true);
   }
 }
 

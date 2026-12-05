@@ -1,7 +1,7 @@
 # Inkwell
 
 A tiny markdown notebook app. Started this because I wanted something between a plain
-text file and Notion for lecture notes and random blog drafts — local files, no account,
+text file and Notion for lecture notes and random blog drafts: local files, no account,
 no sync nonsense.
 
 Notes are stored as plain `.md` files in `Documents/Inkwell Notes`, so they're still
@@ -12,7 +12,7 @@ yours even if you stop using the app.
 - split editor with live markdown preview
 - notes saved as plain markdown files, nothing proprietary
 - inline quick-calc: `{{ 2 + 2 }}` gets computed right in the preview
-- export a note to HTML or PDF (PDF export needs [pandoc](https://pandoc.org) installed)
+- export a note to PDF (needs [pandoc](https://pandoc.org) installed)
 - dark mode
 - a settings panel for the pandoc export flags, notes folder, etc.
 
