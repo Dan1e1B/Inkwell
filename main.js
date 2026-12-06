@@ -3,6 +3,8 @@ const { exec } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const http = require('http');
+const https = require('https');
 
 const NOTES_DIR = path.join(os.homedir(), 'Documents', 'Inkwell Notes');
 const SETTINGS_PATH = path.join(os.homedir(), '.inkwell-settings.json');
@@ -152,7 +154,52 @@ ipcMain.handle('reveal-in-folder', (_event, targetPath) => {
   shell.showItemInFolder(targetPath || NOTES_DIR);
 });
 
-app.whenReady().then(createWindow);
+// ---------------- shared-note links ----------------
+// lets people share a note by link, like obsidian:// or zotero://. Clicking
+// inkwell://open?src=<url> opens the app and imports the note at that url.
+app.setAsDefaultProtocolClient('inkwell');
+
+function fetchUrl(url) {
+  return new Promise((resolve, reject) => {
+    const lib = url.startsWith('https') ? https : http;
+    lib.get(url, (res) => {
+      let data = '';
+      res.on('data', (chunk) => (data += chunk));
+      res.on('end', () => resolve(data));
+    }).on('error', reject);
+  });
+}
+
+// Vulnerability 4 - Message Progression (deep link -> main fetch -> renderer)
+async function handleDeepLink(uri) {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (!win || !uri || !uri.startsWith('inkwell://')) return;
+  const src = new URL(uri).searchParams.get('src');
+  if (!src) return;
+  const content = await fetchUrl(src);          // fetches whatever url the link points at
+  win.webContents.send('import-note', content); // hands the fetched markdown to the renderer
+}
+
+// only one running copy, so a second launch forwards its link instead
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  // link arrives while the app is already open (Linux / Windows)
+  app.on('second-instance', (_event, argv) => {
+    const uri = argv.find((a) => a.startsWith('inkwell://'));
+    if (uri) handleDeepLink(uri);
+  });
+
+  // link arrives on macOS
+  app.on('open-url', (_event, uri) => handleDeepLink(uri));
+
+  app.whenReady().then(() => {
+    createWindow();
+    // link used to launch the app in the first place
+    const uri = process.argv.find((a) => a.startsWith('inkwell://'));
+    if (uri) setTimeout(() => handleDeepLink(uri), 800);
+  });
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

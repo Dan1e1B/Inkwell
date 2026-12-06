@@ -13,4 +13,7 @@ contextBridge.exposeInMainWorld('inkwell', {
   // forwards the note plus the user's saved pandoc flags to the exporter
   exportPdf: (payload) => ipcRenderer.invoke('export-pdf', payload),
   revealInFolder: (targetPath) => ipcRenderer.invoke('reveal-in-folder', targetPath),
+
+  // fired when a note arrives through an inkwell:// share link
+  onImportNote: (cb) => ipcRenderer.on('import-note', (_event, content) => cb(content)),
 });

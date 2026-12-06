@@ -279,6 +279,14 @@ document.getElementById('export-btn').addEventListener('click', () => {
   if (note) exportAsPdf(note);
 });
 
+// a note shared through an inkwell:// link: save it and open it
+window.inkwell.onImportNote(async (content) => {
+  const note = { id: `note-${Date.now()}`, title: 'Imported note', body: content, updated: Date.now() };
+  await window.inkwell.saveNote(note);
+  notes = [note, ...notes];
+  selectNote(note.id);
+});
+
 // ---------------- startup ----------------
 
 async function init() {
