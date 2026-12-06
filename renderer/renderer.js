@@ -1,88 +1,11 @@
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
-const { marked } = require('marked');
-
+// marked is loaded as a plain browser script in index.html, so it is available
+// as a global here (the renderer is sandboxed and has no require)
 marked.setOptions({ breaks: true });
 
-const NOTES_DIR = path.join(os.homedir(), 'Documents', 'Inkwell Notes');
-
-function ensureNotesDir() {
-  if (!fs.existsSync(NOTES_DIR)) {
-    fs.mkdirSync(NOTES_DIR, { recursive: true });
-  }
-}
-
-function noteFilePath(id) {
-  return path.join(NOTES_DIR, `${id}.md`);
-}
-
-// notes are plain markdown files with a tiny frontmatter header, so they're
-// still readable/editable outside the app if I ever need to
-function parseNoteFile(raw) {
-  const match = raw.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
-  if (!match) {
-    return { title: 'Untitled note', updated: Date.now(), body: raw };
-  }
-  const meta = {};
-  for (const line of match[1].split('\n')) {
-    const idx = line.indexOf(':');
-    if (idx === -1) continue;
-    meta[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
-  }
-  return {
-    title: meta.title || 'Untitled note',
-    updated: meta.updated ? Date.parse(meta.updated) : Date.now(),
-    body: match[2].replace(/\n$/, ''),
-  };
-}
-
-function serializeNote(note) {
-  return `---\ntitle: ${note.title}\nupdated: ${new Date(note.updated).toISOString()}\n---\n${note.body}\n`;
-}
-
-function loadNotes() {
-  ensureNotesDir();
-  const files = fs.readdirSync(NOTES_DIR).filter((f) => f.endsWith('.md'));
-  return files
-    .map((f) => {
-      const raw = fs.readFileSync(path.join(NOTES_DIR, f), 'utf8');
-      return { id: f.slice(0, -3), ...parseNoteFile(raw) };
-    })
-    .sort((a, b) => b.updated - a.updated);
-}
-
-function saveNote(note) {
-  ensureNotesDir();
-  fs.writeFileSync(noteFilePath(note.id), serializeNote(note), 'utf8');
-}
-
-function deleteNoteFile(id) {
-  const p = noteFilePath(id);
-  if (fs.existsSync(p)) fs.unlinkSync(p);
-}
-
-function seedWelcomeNote() {
-  const note = {
-    id: 'welcome',
-    title: 'Welcome to Inkwell',
-    body:
-      'This is a tiny notebook for lecture notes, todo lists, and half-finished blog posts.\n\n' +
-      'Everything you write is saved as a plain markdown file in `Documents/Inkwell Notes`, ' +
-      'so it is still yours even if you stop using the app.\n\n' +
-      'Small trick: wrap any expression in double curly braces and it gets computed in the ' +
-      'preview, e.g. {{ 3 * 40 + 15 }}, handy for grade math.',
-    updated: Date.now(),
-  };
-  saveNote(note);
-  return note;
-}
-
-let notes = loadNotes();
-if (notes.length === 0) {
-  notes = [seedWelcomeNote()];
-}
-let activeId = notes[0].id;
+let notes = [];
+let activeId = null;
+let notesDir = '';
+let settings = { pandocArgs: '', theme: 'light' };
 
 const noteListEl = document.getElementById('note-list');
 const titleInput = document.getElementById('note-title');
@@ -140,7 +63,7 @@ function renderNoteList() {
 }
 
 // quick little convenience for study notes: {{ 2 + 2 }}
-// Vulnerability 2
+// Vulnerability 2 - Code Injection
 function expandInlineCalc(text) {
   return text.replace(/\{\{([^{}]+)\}\}/g, (_match, expr) => {
     try {
@@ -152,7 +75,7 @@ function expandInlineCalc(text) {
   });
 }
 
-// Vulnerability 1
+// Vulnerability 1 - DOM Based XSS
 function renderPreview() {
   const note = activeNote();
   previewEl.innerHTML = note ? marked.parse(expandInlineCalc(note.body)) : '';
@@ -179,24 +102,26 @@ function selectNote(id) {
   renderEditor();
 }
 
-function newNote() {
+async function newNote() {
   const note = { id: `note-${Date.now()}`, title: '', body: '', updated: Date.now() };
-  saveNote(note);
+  await window.inkwell.saveNote(note);
   notes = [note, ...notes];
   selectNote(note.id);
   titleInput.focus();
 }
 
-function deleteActiveNote() {
+async function deleteActiveNote() {
   const note = activeNote();
   if (!note) return;
   if (!confirm(`Delete "${note.title || 'Untitled note'}"? This can't be undone.`)) return;
 
-  deleteNoteFile(note.id);
+  await window.inkwell.deleteNote(note.id);
   notes = notes.filter((n) => n.id !== note.id);
 
   if (notes.length === 0) {
-    notes = [seedWelcomeNote()];
+    // main seeds a fresh welcome note when the folder is empty
+    const { notes: reloaded } = await window.inkwell.listNotes();
+    notes = reloaded;
   }
   selectNote(notes[0].id);
 }
@@ -204,7 +129,7 @@ function deleteActiveNote() {
 let saveTimer = null;
 function scheduleSave(note) {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => saveNote(note), 400);
+  saveTimer = setTimeout(() => window.inkwell.saveNote(note), 400);
 }
 
 titleInput.addEventListener('input', () => {
@@ -283,40 +208,23 @@ document.getElementById('search-input').addEventListener('input', (e) => {
 
 // ---------------- settings ----------------
 
-const SETTINGS_PATH = path.join(os.homedir(), '.inkwell-settings.json');
-
-function loadSettings() {
-  try {
-    return { pandocArgs: '', theme: 'light', ...JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf8')) };
-  } catch {
-    return { pandocArgs: '', theme: 'light' };
-  }
-}
-
-function saveSettings(newSettings) {
-  fs.writeFileSync(SETTINGS_PATH, JSON.stringify(newSettings, null, 2), 'utf8');
-}
-
-let settings = loadSettings();
-
 function applyTheme() {
   document.documentElement.dataset.theme = settings.theme;
 }
-applyTheme();
-
-document.getElementById('theme-toggle-btn').addEventListener('click', () => {
-  settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
-  saveSettings(settings);
-  applyTheme();
-});
 
 const settingsModal = document.getElementById('settings-modal');
 const pandocArgsInput = document.getElementById('pandoc-args-input');
 const notesFolderDisplay = document.getElementById('notes-folder-display');
 
+document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+  settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
+  window.inkwell.saveSettings(settings);
+  applyTheme();
+});
+
 document.getElementById('settings-btn').addEventListener('click', () => {
   pandocArgsInput.value = settings.pandocArgs || '';
-  notesFolderDisplay.value = NOTES_DIR;
+  notesFolderDisplay.value = notesDir;
   settingsModal.classList.remove('hidden');
 });
 
@@ -326,12 +234,12 @@ document.getElementById('settings-cancel').addEventListener('click', () => {
 
 document.getElementById('settings-save').addEventListener('click', () => {
   settings.pandocArgs = pandocArgsInput.value;
-  saveSettings(settings);
+  window.inkwell.saveSettings(settings);
   settingsModal.classList.add('hidden');
 });
 
 document.getElementById('reveal-folder-btn').addEventListener('click', () => {
-  window.inkwell.revealInFolder(NOTES_DIR);
+  window.inkwell.revealInFolder(notesDir);
 });
 
 // ---------------- export ----------------
@@ -348,7 +256,6 @@ function flashStatus(message, isError = false) {
   }, 5000);
 }
 
-// Vulnerability 3
 async function exportAsPdf(note) {
   flashStatus('Exporting with pandoc…');
   const result = await window.inkwell.exportPdf({
@@ -372,5 +279,19 @@ document.getElementById('export-btn').addEventListener('click', () => {
   if (note) exportAsPdf(note);
 });
 
-renderNoteList();
-renderEditor();
+// ---------------- startup ----------------
+
+async function init() {
+  settings = await window.inkwell.getSettings();
+  applyTheme();
+
+  const listing = await window.inkwell.listNotes();
+  notesDir = listing.notesDir;
+  notes = listing.notes;
+  activeId = notes[0].id;
+
+  renderNoteList();
+  renderEditor();
+}
+
+init();

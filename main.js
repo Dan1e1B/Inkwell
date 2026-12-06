@@ -4,27 +4,126 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 
+const NOTES_DIR = path.join(os.homedir(), 'Documents', 'Inkwell Notes');
+const SETTINGS_PATH = path.join(os.homedir(), '.inkwell-settings.json');
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1100,
     height: 720,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      // needed direct fs access in the renderer to read/write notes without
-      // wiring up a whole IPC layer just for this
-      nodeIntegration: true,
-      contextIsolation: false,
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
     },
   });
 
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
 
+// ---------------- notes storage ----------------
+// notes are plain markdown files with a tiny frontmatter header, so they're
+// still readable/editable outside the app if I ever need to
+
+function ensureNotesDir() {
+  if (!fs.existsSync(NOTES_DIR)) {
+    fs.mkdirSync(NOTES_DIR, { recursive: true });
+  }
+}
+
+function noteFilePath(id) {
+  return path.join(NOTES_DIR, `${id}.md`);
+}
+
+function parseNoteFile(raw) {
+  const match = raw.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  if (!match) {
+    return { title: 'Untitled note', updated: Date.now(), body: raw };
+  }
+  const meta = {};
+  for (const line of match[1].split('\n')) {
+    const idx = line.indexOf(':');
+    if (idx === -1) continue;
+    meta[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+  }
+  return {
+    title: meta.title || 'Untitled note',
+    updated: meta.updated ? Date.parse(meta.updated) : Date.now(),
+    body: match[2].replace(/\n$/, ''),
+  };
+}
+
+function serializeNote(note) {
+  return `---\ntitle: ${note.title}\nupdated: ${new Date(note.updated).toISOString()}\n---\n${note.body}\n`;
+}
+
+function seedWelcomeNote() {
+  const note = {
+    id: 'welcome',
+    title: 'Welcome to Inkwell',
+    body:
+      'This is a tiny notebook for lecture notes, todo lists, and half-finished blog posts.\n\n' +
+      'Everything you write is saved as a plain markdown file in `Documents/Inkwell Notes`, ' +
+      'so it is still yours even if you stop using the app.\n\n' +
+      'Small trick: wrap any expression in double curly braces and it gets computed in the ' +
+      'preview, e.g. {{ 3 * 40 + 15 }}, handy for grade math.',
+    updated: Date.now(),
+  };
+  fs.writeFileSync(noteFilePath(note.id), serializeNote(note), 'utf8');
+  return note;
+}
+
+ipcMain.handle('notes:list', () => {
+  ensureNotesDir();
+  let notes = fs
+    .readdirSync(NOTES_DIR)
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => {
+      const raw = fs.readFileSync(path.join(NOTES_DIR, f), 'utf8');
+      return { id: f.slice(0, -3), ...parseNoteFile(raw) };
+    })
+    .sort((a, b) => b.updated - a.updated);
+
+  if (notes.length === 0) {
+    notes = [seedWelcomeNote()];
+  }
+  return { notesDir: NOTES_DIR, notes };
+});
+
+ipcMain.handle('notes:save', (_event, note) => {
+  ensureNotesDir();
+  fs.writeFileSync(noteFilePath(note.id), serializeNote(note), 'utf8');
+  return { ok: true };
+});
+
+ipcMain.handle('notes:delete', (_event, id) => {
+  const p = noteFilePath(id);
+  if (fs.existsSync(p)) fs.unlinkSync(p);
+  return { ok: true };
+});
+
+// ---------------- settings ----------------
+
+ipcMain.handle('settings:get', () => {
+  try {
+    return { pandocArgs: '', theme: 'light', ...JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf8')) };
+  } catch {
+    return { pandocArgs: '', theme: 'light' };
+  }
+});
+
+ipcMain.handle('settings:save', (_event, newSettings) => {
+  fs.writeFileSync(SETTINGS_PATH, JSON.stringify(newSettings, null, 2), 'utf8');
+  return { ok: true };
+});
+
+// ---------------- export ----------------
 // exports a note to PDF by shelling out to the user's pandoc install.
 // extraArgs lets power users pass their own pandoc flags (--toc, a custom
 // --template, etc) from the settings panel
 
-// Vulnerability 3
+// Vulnerability 3 - Command Injection
 ipcMain.handle('export-pdf', async (_event, { markdown, title, extraArgs }) => {
   const { canceled, filePath } = await dialog.showSaveDialog({
     title: 'Export as PDF',
@@ -50,7 +149,7 @@ ipcMain.handle('export-pdf', async (_event, { markdown, title, extraArgs }) => {
 });
 
 ipcMain.handle('reveal-in-folder', (_event, targetPath) => {
-  shell.showItemInFolder(targetPath);
+  shell.showItemInFolder(targetPath || NOTES_DIR);
 });
 
 app.whenReady().then(createWindow);
