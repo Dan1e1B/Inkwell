@@ -2,56 +2,69 @@
 
 !!! abstract "What you'll learn"
     - Why a `contextBridge` can be present and still unsafe
-    - How forwarding caller-controlled arguments hands power to the renderer
+    - How forwarding a whole argument hands power to the renderer
     - How to design a minimal, safe bridge API
 
 **PIC class:** Unsafe IPC / over-exposed preload (§2.2; XGuard / Twinkle Tray).
 
 ## Vulnerable code
 
-Inkwell's preload does the right thing in form — named functions, no raw
-`ipcRenderer` — but one function forwards the entire caller payload to a dangerous
-handler:
+Inkwell's preload does the right thing in *form* — it exposes named functions, not
+the raw `ipcRenderer`. The mistake is in one of those functions:
 
 ```js title="src/preload/preload.js"
---8<-- "src/preload/preload.js"
+--8<-- "src/preload/preload.js:v3-bridge"
 ```
 
-Look at `exportPdf`: it passes `payload` straight through, and that payload includes
-`extraArgs`. The settings UI only ever sends benign pandoc flags, but the bridge
-does not know or care who is calling.
+Focus on this single line:
+
+```js
+exportPdf: (payload) => ipcRenderer.invoke('export-pdf', payload),
+```
+
+Step by step, here is why it's a problem:
+
+1. The function takes one argument, `payload`, and passes it to the `export-pdf`
+   channel **unchanged**.
+2. The export handler reads `payload.extraArgs` and puts it into a shell command
+   (we saw this in [chapter 5](../05-building-the-notes-app.md)).
+3. So whoever calls `exportPdf` effectively chooses part of a shell command.
+4. The Settings UI calls it with safe flags — but the bridge has no way to know the
+   caller *is* the Settings UI. Any script running in the page can call it too.
 
 ## Exploit (benign PoC)
 
-Any renderer code can set `extraArgs` itself. From the main window's DevTools
-console (see [`exploits/v3-unsafe-ipc-preload.md`](https://github.com/Dan1e1B/Inkwell/blob/main/exploits/v3-unsafe-ipc-preload.md)):
+Any renderer code can set `extraArgs` itself. Open the main window's DevTools
+(`Ctrl+Shift+I`) and run (see
+[`exploits/v3-unsafe-ipc-preload.md`](https://github.com/Dan1e1B/Inkwell/blob/main/exploits/v3-unsafe-ipc-preload.md)):
 
 ```js
 window.inkwell.exportPdf({ markdown: 'x', title: 't', extraArgs: '--version' })
 ```
 
-The handler is reached with a renderer-chosen argument. On its own that is
-harmless; combined with the sink in [V4](04-xss-to-rce.md) it is RCE.
+The handler runs with an argument *the page chose*. On its own that's harmless —
+the point is only that the page could choose it at all. Combined with the sink in
+[V4](04-xss-to-rce.md), that choice becomes remote code execution.
 
 ## Why it works
 
-Context isolation and a `contextBridge` limit the *surface* to the functions the
-preload chose to expose — but they do nothing about what those functions *do* with
-their arguments. `exportPdf` is effectively "let the renderer choose part of a
-shell command." The renderer is where untrusted content runs, so this is handing a
-dangerous capability to the least trusted place.
+Context isolation and `contextBridge` limit the **surface** — which functions the
+page can call. They do nothing about what those functions *do with their arguments*.
+`exportPdf` is effectively "let the renderer choose part of a shell command," handed
+to the least trusted place in the app.
 
-This is the **enabling condition** for the whole XSS→RCE chain. V1 and V2 only give
-attacker code in the renderer; it is V3 that lets that code reach a sink.
+This is the **enabling condition** for the whole XSS→RCE chain. V1 and V2 only get
+attacker code *running* in the renderer; it's V3 that lets that code reach a
+dangerous sink.
 
 ## Fix
 
-Expose the narrowest possible API. The renderer should not choose shell arguments
-at all:
+Expose the narrowest thing that works. The renderer should not pick shell arguments
+at all — so don't accept them:
 
 ```diff
 - exportPdf: (payload) => ipcRenderer.invoke('export-pdf', payload),
-+ // only the note is forwarded; extra flags (if any) are chosen by the main process
++ // forward only the note; the main process decides any extra flags itself
 + exportPdf: ({ markdown, title }) => ipcRenderer.invoke('export-pdf', { markdown, title }),
 ```
 
@@ -60,15 +73,15 @@ neutralises the RCE even with V1 and V2 still present.
 
 !!! tip "Best practice"
     Design bridge functions around *intents* ("export this note"), never around
-    *mechanisms* ("run pandoc with these flags"). Validate every argument in the
+    *mechanisms* ("run pandoc with these flags"). And validate every argument in the
     main process as well — defence in depth.
 
 ## How detection tools see it
 
 **XGuard** (CCS'22) addresses this class two ways. Its companion static analysis
-scans source for over-permissive bridges — handing over a full API, wrapping it
-loosely, or restricting it only partially — which is exactly how it confirmed the
-Twinkle Tray case in the PIC. Its runtime defence profiles which calls may cross
-from renderer to main and blocks unfamiliar ones.
+scans source for over-permissive bridges — handing over a full API, or forwarding
+arguments loosely — which is how it confirmed the Twinkle Tray case in the PIC. Its
+runtime defence profiles which calls legitimately cross from renderer to main and
+blocks unfamiliar ones.
 
 → Next: [V4. XSS escalating to RCE](04-xss-to-rce.md)

@@ -6,6 +6,7 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
+// --8<-- [start:v3-bridge]
 contextBridge.exposeInMainWorld('inkwell', {
   listNotes: () => ipcRenderer.invoke('notes:list'),
   saveNote: (note) => ipcRenderer.invoke('notes:save', note),
@@ -29,3 +30,4 @@ contextBridge.exposeInMainWorld('inkwell', {
   // fired when a note arrives through an inkwell:// share link (V6)
   onImportNote: (cb) => ipcRenderer.on('import-note', (_event, content) => cb(content)),
 });
+// --8<-- [end:v3-bridge]

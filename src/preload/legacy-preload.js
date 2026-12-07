@@ -27,6 +27,7 @@ const BLOCKED = [';', '&', '|', '`', '$', '>', '<', '\n'];
 // code is injected into isSafe itself - a trusted built-in is swapped out from
 // underneath it. The fix is contextIsolation:true (separate worlds) and not
 // basing a security decision on mutable built-ins.
+// --8<-- [start:v8-guard]
 function isSafe(args) {
   return !BLOCKED.some((ch) => args.includes(ch)); // VULN: V8
 }
@@ -42,3 +43,4 @@ window.legacyExport = function (extraArgs) {
   exec(cmd, () => {});
   return { ok: true };
 };
+// --8<-- [end:v8-guard]

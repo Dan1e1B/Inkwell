@@ -27,9 +27,11 @@ const {
 // is to reject anything that is not a plain slug, e.g.
 //   if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error('bad note id');
 // or to anchor with path.basename(id).
+// --8<-- [start:v5-path]
 function noteFilePath(id) {
   return path.join(NOTES_DIR, `${id}.md`);
 }
+// --8<-- [end:v5-path]
 
 function listNotes() {
   ensureNotesDir();
@@ -51,6 +53,7 @@ function listNotes() {
 function registerNoteHandlers() {
   ipcMain.handle('notes:list', () => listNotes());
 
+  // --8<-- [start:v5-handlers]
   ipcMain.handle('notes:save', (_event, note) => {
     ensureNotesDir();
     fs.writeFileSync(noteFilePath(note.id), serializeNote(note), 'utf8'); // VULN: V5
@@ -62,6 +65,7 @@ function registerNoteHandlers() {
     if (fs.existsSync(p)) fs.unlinkSync(p);
     return { ok: true };
   });
+  // --8<-- [end:v5-handlers]
 }
 
 module.exports = { registerNoteHandlers, noteFilePath };

@@ -1,76 +1,89 @@
 # 4. Security settings
 
 !!! abstract "What you'll learn"
-    - The four `webPreferences` flags that decide a renderer's power
-    - What each one protects against, and when its default changed
-    - What a secure baseline `BrowserWindow` looks like
+    - The four `webPreferences` flags that decide how powerful a window is
+    - What each flag protects against, in plain terms
+    - What a secure window looks like next to an insecure one
 
 ## Concept
 
-Every `BrowserWindow` is created with a `webPreferences` object. Four flags
-dominate its security posture. These are exactly the flags tabulated in the PIC2
-report (§2.1, Table 1).
+When the main process creates a window, it passes a `webPreferences` object. A few
+flags in there decide how much damage a bug in that window's page could do. These
+are the exact flags tabulated in the PIC2 report (§2.1, Table 1).
 
-| Flag | Secure default since | Effect when disabled / set to `false` |
-|------|----------------------|----------------------------------------|
-| `nodeIntegration` | `false` (Electron 5) | Renderer JS (including remote web content) can `require()` Node modules directly. |
-| `contextIsolation` | `true` (Electron 12) | Page JS and the preload share one context; the page can override built-ins the preload relies on. |
-| `sandbox` | `true` (Electron 20) | The renderer runs without the OS-level sandbox restricting its system calls. |
-| `webSecurity` | `true` (always) | Same-origin policy and mixed-content blocking are disabled for that window. |
+Here is each one, in plain language:
 
-Two things make this a live issue, not a solved one:
+| Flag | Secure value | If you set it wrong… |
+|------|--------------|----------------------|
+| `nodeIntegration` | `false` | `true` lets the page call `require('child_process')` and run programs directly. Any XSS becomes instant code execution. |
+| `contextIsolation` | `true` | `false` merges the page and preload into one world, so the page can tamper with the preload's internals. |
+| `sandbox` | `true` | `false` removes the operating system's sandbox around the renderer. |
+| `webSecurity` | `true` | `false` switches off the same-origin policy for that window. |
 
-1. These defaults **tightened relatively recently**. Apps built on older Electron
-   versions, or apps that explicitly opt back into the old behaviour "for
-   convenience," are still common.
-2. The flags interact. `nodeIntegration:true` alone turns any XSS into instant RCE
-   (the page just calls `require('child_process')`). But even with it off,
-   `contextIsolation:false` is enough for the subtler
-   [prototype-pollution](vulns/08-prototype-pollution.md) escalation.
+Two reasons this still matters in real apps:
 
-!!! danger "The classic beginner mistake"
-    `nodeIntegration: true` + `contextIsolation: false` is the "it just works"
-    configuration copied from old tutorials. With it, the
-    [unsanitised-HTML bug](vulns/01-unsanitised-html.md) alone is remote code
-    execution. The PIC report calls this out as the obvious, unrealistic case —
-    which is why Inkwell's *main* window does not use it.
+1. These safe defaults are **relatively recent** (context isolation only became the
+   default in Electron 12). Older apps, and apps that copied old tutorials, often
+   still turn them off.
+2. The flags interact. `nodeIntegration: true` alone is game over. But even with it
+   off, `contextIsolation: false` is enough for the subtler
+   [prototype-pollution attack](vulns/08-prototype-pollution.md).
 
 ## Hands-on: Inkwell's two windows
 
-Inkwell deliberately ships **two** windows with opposite postures, so you can see
-the difference.
+Inkwell ships **two** windows on purpose, with opposite settings, so you can see
+the contrast.
 
-The **main editor window** uses the full secure baseline:
+### The secure main window
 
-```js title="src/main/main.js"
+```js title="src/main/main.js (main editor window)"
 --8<-- "src/main/main.js:create-main-window"
 ```
 
-The opt-in **legacy preview window** is the pre-hardening configuration
-(`contextIsolation:false`, `sandbox:false`), kept as a teaching example:
+The important part is the `webPreferences` block. Reading it flag by flag:
 
-```js title="src/main/legacy-window.js"
---8<-- "src/main/legacy-window.js"
+- `preload: ...` — point at the preload script from the [last chapter](03-preload-and-context-isolation.md).
+- `contextIsolation: true` — keep the page and preload in separate worlds.
+- `nodeIntegration: false` — the page cannot `require` Node modules.
+- `sandbox: true` — keep the OS sandbox around the renderer.
+
+This is the baseline every window should use.
+
+### The insecure legacy window
+
+Inkwell also has an opt-in "Legacy preview" pop-out. It reproduces the old,
+pre-hardening configuration as a teaching example:
+
+```js title="src/main/legacy-window.js (legacy window webPreferences)"
+--8<-- "src/main/legacy-window.js:v7-webprefs"
 ```
 
-Everything dangerous that is impossible in the main window becomes possible in the
-legacy one. That contrast is the whole point of
-[V7](vulns/07-insecure-configuration.md) and
+Compare it to the secure block above. Two flags are flipped:
+
+- `contextIsolation: false` — the page and preload now share **one** world.
+- `sandbox: false` — the OS sandbox is gone.
+
+(We deliberately leave `nodeIntegration: false`, so the window isn't *trivially*
+exploitable — the escalation has to work for its RCE. More on that in
+[V7](vulns/07-insecure-configuration.md).)
+
+Everything dangerous that's impossible in the main window becomes possible in this
+one. That is the whole point of [V7](vulns/07-insecure-configuration.md) and
 [V8](vulns/08-prototype-pollution.md).
 
-### A note on Content-Security-Policy
+### One more layer: Content-Security-Policy
 
-The four flags control what a renderer can *reach*; a **Content-Security-Policy
-(CSP)** controls what the page is allowed to *load and run* once content ends up in
-it. An Electron app loading local files has no web server to send a CSP header, so
-it must set one explicitly (a `<meta>` tag or a session response listener). Inkwell
-ships without one, which is one reason injected markup runs so freely in
+The four flags control what a window can *reach*. A **Content-Security-Policy
+(CSP)** controls what the page may *load and run* once content is in it (which
+scripts, which images, whether inline `onerror` handlers fire). A desktop app
+loading local files has no web server to send a CSP, so it must set one itself.
+Inkwell ships without one — part of why injected markup runs so freely in
 [V1](vulns/01-unsanitised-html.md).
 
 !!! tip "Key takeaways"
-    - `nodeIntegration`, `contextIsolation`, `sandbox`, `webSecurity` decide how
-      much damage a renderer bug can do.
-    - Keep all four at their secure defaults; set an explicit CSP too.
-    - Old defaults linger in real apps, which is why these classes still matter.
+    - `nodeIntegration`, `contextIsolation`, `sandbox`, `webSecurity` decide how far
+      a renderer bug can reach.
+    - Keep all four at their secure defaults, and add a CSP.
+    - Inkwell's two windows are a live before/after of these flags.
 
 → Next: [Building the notes app](05-building-the-notes-app.md)

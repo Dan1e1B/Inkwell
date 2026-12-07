@@ -14,6 +14,7 @@ function openLegacyPreview(note) {
     width: 640,
     height: 560,
     title: 'Legacy preview',
+    // --8<-- [start:v7-webprefs]
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'legacy-preload.js'),
       // VULN: V7 - Insecure BrowserWindow configuration.
@@ -31,6 +32,7 @@ function openLegacyPreview(note) {
       // can place it on the page before the page's own script runs.
       additionalArguments: ['--note=' + encodeURIComponent(JSON.stringify(note || {}))],
     },
+    // --8<-- [end:v7-webprefs]
   });
 
   win.loadFile(path.join(__dirname, '..', 'renderer', 'legacy-preview.html'));

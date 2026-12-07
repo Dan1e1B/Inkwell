@@ -1,8 +1,19 @@
+---
+hide:
+  - navigation
+  - toc
+---
+
+<div class="ink-hero" markdown>
+
 # How Electron Works, and How It Breaks
 
-A hands-on tutorial that builds up Electron from first principles and then takes
-it apart. Every concept is grounded in one small, real app: **Inkwell**, a
-markdown notebook that is *deliberately* vulnerable.
+<p class="ink-tagline">A hands-on tutorial that builds Electron up from first principles and then takes it apart — grounded in one small, <em>deliberately vulnerable</em> notes app called Inkwell.</p>
+
+[Start the tutorial](01-what-is-electron.md){ .md-button .md-button--primary }
+[Browse the vulnerabilities](vulns/index.md){ .md-button }
+
+</div>
 
 !!! danger "Intentionally vulnerable software"
     Inkwell is for education and research only. It contains real, exploitable
@@ -12,23 +23,38 @@ markdown notebook that is *deliberately* vulnerable.
 
 ## Who this is for
 
-Developers and security students who know JavaScript but have never looked inside
-Electron. You will come out knowing how the main/renderer split works, why a
-web bug in a desktop app can become remote code execution, and what each of
-Electron's security settings actually protects against.
+Developers and security students who know some JavaScript but have never looked
+inside Electron. No prior desktop-app or security experience is assumed — every
+idea is introduced from scratch, one step at a time. By the end you will know how
+the main/renderer split works, why a web bug in a desktop app can become remote
+code execution, and what each of Electron's security settings actually protects
+against.
 
 ## How it is organised
 
 The tutorial has two halves.
 
-1. **Electron internals** — what the framework is, how its processes talk, and
-   what the preload bridge and the security flags do. No attacks yet, just the
-   mental model you need.
-2. **Vulnerabilities by example** — one post per vulnerability class, each
-   following the same rhythm:
+<div class="grid cards" markdown>
 
-    > **Vulnerable code → Exploit (benign PoC) → Why it works → Fix → How
-    > detection tools see it.**
+-   :material-book-open-variant: **Electron internals**
+
+    ---
+
+    What the framework is, how its processes talk, and what the preload bridge
+    and the security flags do. No attacks yet — just the mental model you need.
+
+    [:octicons-arrow-right-24: Start here](01-what-is-electron.md)
+
+-   :material-bug: **Vulnerabilities by example**
+
+    ---
+
+    One post per vulnerability class, each following the same rhythm:
+    **vulnerable code → exploit → why it works → fix → how tools see it.**
+
+    [:octicons-arrow-right-24: See the classes](vulns/index.md)
+
+</div>
 
 ## The vulnerability classes
 

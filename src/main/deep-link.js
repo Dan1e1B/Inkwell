@@ -32,6 +32,7 @@ function fetchUrl(url) {
 // a legitimate feature. The fix is to break the progression early: restrict
 // `src` to an allow-list of trusted hosts, or drop the remote fetch and only
 // import from a local file the user explicitly picked.
+// --8<-- [start:v6-handler]
 async function handleDeepLink(uri) {
   const win = BrowserWindow.getAllWindows()[0];
   if (!win || !uri || !uri.startsWith('inkwell://')) return;
@@ -40,6 +41,7 @@ async function handleDeepLink(uri) {
   const content = await fetchUrl(src); // fetches whatever url the link points at
   win.webContents.send('import-note', content); // hands the fetched markdown to the renderer
 }
+// --8<-- [end:v6-handler]
 
 // Pull an inkwell:// link out of a set of process arguments (used both for the
 // initial launch and for the second-instance / open-url events).

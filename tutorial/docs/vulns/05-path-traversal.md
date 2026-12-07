@@ -1,7 +1,7 @@
 # V5. Path traversal via unvalidated IPC input
 
 !!! abstract "What you'll learn"
-    - Why IPC handlers must validate every argument, not just trust the UI
+    - Why IPC handlers must validate every argument, not trust the UI
     - How an unchecked identifier becomes an arbitrary-file write
     - How to anchor filesystem paths safely
 
@@ -10,19 +10,36 @@ worth adding to the taxonomy — it is the third most common weakness in the dat
 
 ## Vulnerable code
 
-Notes are stored one file per note. The filename is derived from the note `id`:
+Inkwell stores each note as one file, named after the note's `id`. A tiny helper
+turns an `id` into a file path:
 
-```js title="src/main/ipc-notes.js"
---8<-- "src/main/ipc-notes.js"
+```js title="src/main/ipc-notes.js (the path helper)"
+--8<-- "src/main/ipc-notes.js:v5-path"
 ```
 
-`noteFilePath(id)` joins the `id` straight into a path. The handlers `notes:save`
-and `notes:delete` then read and write that path. Nothing checks that the id stays
-inside the notes folder.
+That's the whole bug, in one line:
+
+```js
+return path.join(NOTES_DIR, `${id}.md`);
+```
+
+`path.join` just glues path pieces together — it does **not** keep you inside
+`NOTES_DIR`. If `id` contains `../` (the "go up one folder" sequence), the result
+climbs out of the notes folder. Nothing here checks that `id` is a plain name.
+
+Now see where that helper is used:
+
+```js title="src/main/ipc-notes.js (the handlers that use it)"
+--8<-- "src/main/ipc-notes.js:v5-handlers"
+```
+
+`notes:save` writes to `noteFilePath(note.id)`, and `notes:delete` deletes
+`noteFilePath(id)`. Both take the id straight from the renderer.
 
 ## Exploit (benign PoC)
 
-From the main window's DevTools console (see [`exploits/v5-path-traversal.md`](https://github.com/Dan1e1B/Inkwell/blob/main/exploits/v5-path-traversal.md)):
+Open the main window's DevTools and save a "note" whose id climbs out of the folder
+(from [`exploits/v5-path-traversal.md`](https://github.com/Dan1e1B/Inkwell/blob/main/exploits/v5-path-traversal.md)):
 
 ```js
 window.inkwell.saveNote({
@@ -33,26 +50,34 @@ window.inkwell.saveNote({
 })
 ```
 
-The file lands in `/tmp`, not in `~/Documents/Inkwell Notes`:
+Step by step:
+
+1. The id is `../../../../../../tmp/inkwell-traversal-proof`.
+2. `path.join(NOTES_DIR, id + '.md')` resolves to `/tmp/inkwell-traversal-proof.md`
+   — the `../` sequences cancel out `NOTES_DIR` entirely.
+3. The handler writes the file there.
+
+Confirm it escaped the notes folder:
 
 ```bash
 cat /tmp/inkwell-traversal-proof.md
 ```
 
-A traversal `id` passed to `notes:delete` would likewise delete an arbitrary `.md`
+A traversal id passed to `notes:delete` would likewise delete an arbitrary `.md`
 file.
 
 ## Why it works
 
-`path.join('/notes', '../../../../tmp/evil')` resolves *out* of `/notes`. The
-handler treated the `id` as a trusted slug, but it arrives over IPC from the
-renderer — the same renderer that renders untrusted note content. Because a note's
-`id` can be influenced by imported content ([V6](06-deep-link-mpv.md)), this is
-reachable without the user ever opening DevTools.
+The handler treated `id` as a trusted, well-formed name. But it arrives over IPC
+from the renderer — the same renderer that renders untrusted note content. And
+because an imported note's `id` can be influenced by content from a
+[share link](06-deep-link-mpv.md), this is reachable without the user ever opening
+DevTools.
 
 ## Fix
 
-Validate the identifier, and anchor the result inside the notes directory:
+Validate the identifier before building any path, and reject anything that isn't a
+simple name:
 
 ```diff
  function noteFilePath(id) {
@@ -63,20 +88,20 @@ Validate the identifier, and anchor the result inside the notes directory:
  }
 ```
 
-As defence in depth, resolve the final path and confirm it is still a child of
-`NOTES_DIR` (`path.resolve(p).startsWith(path.resolve(NOTES_DIR) + path.sep)`)
-before any filesystem call.
+The regular expression `^[A-Za-z0-9_-]+$` means "letters, digits, underscores and
+dashes only" — no slashes, no dots, so no `../`. As defence in depth, you can also
+resolve the final path and confirm it still starts with `NOTES_DIR`.
 
 !!! tip "Best practice"
-    Validate IPC arguments at the handler, every time. "The UI only ever sends
-    good values" is not a security property — the UI is attacker-reachable.
+    Validate IPC arguments in the handler, every time. "The UI only ever sends good
+    values" is not a security property — the UI is reachable by untrusted code.
 
 ## How detection tools see it
 
 Path traversal is a classic taint-analysis target: untrusted input flowing into a
-filesystem path. The dynamic and static tools in the PIC's related work focus on
-the Electron-specific RCE chains rather than CWE-22 specifically, which is part of
-why the PIC proposes adding it to the taxonomy — a reminder that the well-known web
-weaknesses still apply inside Electron.
+filesystem path. The tools in the PIC's related work focus on the Electron-specific
+RCE chains rather than CWE-22 specifically — part of why the PIC proposes adding it
+to the taxonomy. A reminder that the well-known web weaknesses still apply inside
+Electron.
 
 → Next: [V6. Deep-link message progression](06-deep-link-mpv.md)

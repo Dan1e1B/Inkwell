@@ -2,14 +2,14 @@
 
 !!! abstract "What you'll learn"
     - How Inkwell's features map onto the main/preload/renderer split
-    - Where each feature's privileged work happens
+    - How one IPC handler works from start to finish
     - The full picture before we start attacking it
 
 ## Concept
 
 You now have all the pieces: a privileged main process, sandboxed renderers, a
-preload bridge, and the security flags. Inkwell is just those pieces wired
-together around a handful of features.
+preload bridge, and the security flags. Inkwell is just those pieces wired together
+around a handful of features.
 
 | Feature | Renderer | Preload bridge | Main process |
 |---------|----------|----------------|--------------|
@@ -41,24 +41,70 @@ flowchart TB
     N --> FS[(note files)]
 ```
 
-## Hands-on: the export feature
+## Hands-on: the "Export as PDF" handler
 
-The export feature is worth reading now, because almost every attack in the next
-chapter ends here. The renderer sends the note's markdown, title, and the user's
-saved pandoc flags; the main process shells out to pandoc:
+Almost every attack later in the tutorial ends in this one handler, so let's read
+it carefully now. It lives in the main process and converts a note to a PDF using
+[pandoc](https://pandoc.org). Here it is in full:
 
-```js title="src/main/ipc-export.js"
---8<-- "src/main/ipc-export.js"
+```js title="src/main/ipc-export.js (export handler)"
+--8<-- "src/main/ipc-export.js:v4-handler"
 ```
 
-Read the `export-pdf` handler closely. The feature is reasonable — power users
-genuinely want to pass `--toc` or a custom template. But the command is built by
-**string-concatenating caller input into a shell line** (`// VULN: V4`). Hold that
-thought; it is the sink that [V4](vulns/04-xss-to-rce.md) reaches.
+It's longer than the others, so let's take it four steps at a time.
+
+**Step 1 — register the handler and read the arguments.**
+
+```js
+ipcMain.handle('export-pdf', async (_event, { markdown, title, extraArgs }) => {
+```
+
+The renderer sends an object; we pull three fields out of it: the note's `markdown`,
+its `title`, and `extraArgs` — extra command-line flags for pandoc that a power user
+can set in Settings (e.g. `--toc` for a table of contents).
+
+**Step 2 — ask the user where to save.**
+
+```js
+const { canceled, filePath } = await dialog.showSaveDialog({ ... });
+if (canceled || !filePath) return { ok: false, canceled: true };
+```
+
+`showSaveDialog` opens the native "Save as…" window. If the user cancels, we stop.
+
+**Step 3 — write the note to a temporary file.**
+
+```js
+const tmpMd = path.join(os.tmpdir(), `inkwell-export-${Date.now()}.md`);
+fs.writeFileSync(tmpMd, markdown, 'utf8');
+```
+
+pandoc reads from a file, so we drop the markdown into a temp `.md` first.
+
+**Step 4 — build the pandoc command and run it.**
+
+```js
+const cmd = `pandoc "${tmpMd}" -o "${filePath}" ${extraArgs || ''}`; // VULN: V4
+exec(cmd, (error, _stdout, stderr) => { ... });
+```
+
+This is the step to remember. We build a **single shell command string** by gluing
+pieces together — including `extraArgs`, which came from the renderer — and hand it
+to `exec`, which runs it through a shell.
+
+That is reasonable-looking code: power users genuinely want to pass pandoc flags.
+But "run a shell command that includes text chosen by the renderer" is exactly the
+sink that [V4 (XSS → RCE)](vulns/04-xss-to-rce.md) exploits. Hold that thought.
+
+??? note "The complete module: `src/main/ipc-export.js`"
+    ```js
+    --8<-- "src/main/ipc-export.js"
+    ```
 
 !!! tip "Key takeaways"
     - Inkwell is a thin UI over a few IPC handlers; nothing exotic.
-    - The export handler's `exec` is the shared sink most attacks aim for.
+    - The export handler builds a shell command containing renderer-supplied text —
+      the sink most attacks aim for.
     - With the architecture clear, every later post can point at exactly one line.
 
 → Next: [Vulnerabilities by example](vulns/index.md)

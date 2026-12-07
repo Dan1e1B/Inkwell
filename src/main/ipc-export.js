@@ -42,6 +42,7 @@ function registerExportHandlers() {
   // The fix is to never build a shell string from caller input: use
   // execFile('pandoc', [tmpMd, '-o', filePath]) and drop extraArgs, or
   // validate it against a strict allow-list of known pandoc flags.
+  // --8<-- [start:v4-handler]
   ipcMain.handle('export-pdf', async (_event, { markdown, title, extraArgs }) => {
     const { canceled, filePath } = await dialog.showSaveDialog({
       title: 'Export as PDF',
@@ -65,6 +66,7 @@ function registerExportHandlers() {
       });
     });
   });
+  // --8<-- [end:v4-handler]
 }
 
 module.exports = { registerExportHandlers };

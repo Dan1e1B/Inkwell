@@ -3,16 +3,18 @@
 !!! abstract "What you'll learn"
     - The difference between the main process and renderer processes
     - Why the renderer cannot (and should not) touch the filesystem directly
-    - How the two talk over IPC with `invoke`/`handle`
+    - How the two talk over IPC, read one line at a time
 
 ## Concept
 
-Like a modern browser, Electron does not run everything in one process.
+Like a modern browser, Electron does not run everything in one process. It splits
+the app into two kinds of process, and the split is the whole point.
 
-- **The main process** starts the app, has full Node.js and OS access, and
-  creates windows. There is exactly one.
-- **Renderer processes** each host one `BrowserWindow` and the web page in it.
-  By default they are sandboxed Chromium processes with *no* direct Node access.
+- **The main process** starts the app, has full Node.js and operating-system
+  access, and creates windows. There is exactly one.
+- **Renderer processes** each host one window and the web page inside it. By
+  default they are sandboxed — they can draw a UI but have **no** direct access to
+  files, processes, or the network.
 
 ```mermaid
 flowchart TB
@@ -28,17 +30,22 @@ flowchart TB
     M --> OS[(Operating system)]
 ```
 
-This separation is deliberate. Only the main process should freely touch Node and
-the OS; a bug in untrusted web content loaded by a renderer should, in principle,
-be confined to that renderer.
+Why split it this way? So that a bug in the web page you are showing cannot, by
+itself, read the user's files. The renderer is treated as the *untrusted* part.
 
-So how does a renderer "save this file" or "export to PDF"? It asks the main
-process to do it, over **Inter-Process Communication (IPC)**. The recommended
-pattern is the asynchronous request/response pair:
+### If the renderer can't touch files, how does "Save" work?
 
-- the renderer calls `ipcRenderer.invoke('channel', args)`
-- the main process registers `ipcMain.handle('channel', handler)` and returns a
-  result.
+It asks the main process to do it, by sending a message. That messaging channel is
+called **Inter-Process Communication (IPC)**. The recommended pattern is a simple
+request/response:
+
+- the renderer **calls** `ipcRenderer.invoke('some-channel', data)` and waits for
+  a reply;
+- the main process **answers** with `ipcMain.handle('some-channel', handler)`.
+
+Think of `invoke` as "ask a question on this channel" and `handle` as "here is how
+I answer questions on that channel." The channel name (a string) is just the
+address they agree on.
 
 ```mermaid
 sequenceDiagram
@@ -52,30 +59,49 @@ sequenceDiagram
     P-->>R: { ok: true }
 ```
 
-!!! warning "Every handler is a door"
-    Each `ipcMain.handle(...)` is a new entry point that the renderer — and any
-    attacker-controlled content inside it — can call. The main process must treat
-    every argument arriving over IPC as untrusted. We will see what happens when
-    it doesn't in [V4](vulns/04-xss-to-rce.md) and [V5](vulns/05-path-traversal.md).
-
 ## Hands-on: Inkwell's note handlers
 
-Because Inkwell's renderer is sandboxed, it cannot read or write files. All note
-storage lives behind IPC in the main process:
+Inkwell stores each note as a file. The renderer can't write files, so saving and
+deleting are done by two handlers in the main process. Here they are:
 
-```js title="src/main/ipc-notes.js"
---8<-- "src/main/ipc-notes.js"
+```js title="src/main/ipc-notes.js (save + delete handlers)"
+--8<-- "src/main/ipc-notes.js:v5-handlers"
 ```
 
-The renderer never sees the filesystem — it only ever calls `notes:list`,
-`notes:save`, `notes:delete`. That is good design. The flaw hiding in here (the
-unvalidated `id` → path, `// VULN: V5`) is not that IPC was used, but that the
-handler trusted its input. We will return to it.
+Let's read the first handler, line by line, as if you had never seen `ipcMain`
+before:
+
+1. `ipcMain.handle('notes:save', ...)` — "when a message arrives on the
+   `notes:save` channel, run this function." This is the main process offering a
+   service.
+2. `(_event, note) => { ... }` — the function receives two things: an `_event`
+   object (we don't use it, hence the underscore) and `note`, the data the
+   renderer sent.
+3. `ensureNotesDir()` — make sure the notes folder exists before writing into it.
+4. `fs.writeFileSync(noteFilePath(note.id), serializeNote(note), 'utf8')` — turn
+   the note into text and write it to its file. `noteFilePath(note.id)` works out
+   *which* file from the note's `id`.
+5. `return { ok: true }` — the reply that travels back to the renderer.
+
+The `notes:delete` handler is the same shape: it receives an `id`, works out the
+file, and deletes it if it exists.
+
+!!! warning "Every handler is a door"
+    Each `ipcMain.handle(...)` is a new entry point that the renderer — and any
+    attacker-controlled content running inside it — can call. So the main process
+    must treat `note` and `id` as **untrusted input**. Notice step 4 trusts
+    `note.id` completely to build a file path. That exact line is the flaw we
+    study in [V5 (path traversal)](vulns/05-path-traversal.md).
+
+??? note "The complete module: `src/main/ipc-notes.js`"
+    ```js
+    --8<-- "src/main/ipc-notes.js"
+    ```
 
 !!! tip "Key takeaways"
     - One privileged main process; many sandboxed renderers.
     - Renderers ask the main process to do privileged work over IPC.
-    - `invoke`/`handle` is the request/response pattern; every handler is an
-      entry point that must validate its input.
+    - `invoke` asks, `handle` answers; the channel name is just an agreed address.
+    - Every handler must validate its input — it is reachable by untrusted code.
 
 → Next: [Preload and context isolation](03-preload-and-context-isolation.md)
