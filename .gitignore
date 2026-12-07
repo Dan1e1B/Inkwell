@@ -10,3 +10,7 @@ out/
 
 # my own working notes, not for the repo
 NOTES-FOR-THESIS.md
+
+# tutorial (MkDocs) build + virtualenv
+tutorial/.venv/
+tutorial/site/

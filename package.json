@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "A small markdown notebook for taking notes and drafting blog posts.",
-  "main": "main.js",
+  "main": "src/main/main.js",
   "scripts": {
     "start": "electron ."
   },

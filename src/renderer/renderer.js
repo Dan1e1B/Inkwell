@@ -1,5 +1,10 @@
+// Renderer for the main editor window.
+//
 // marked is loaded as a plain browser script in index.html, so it is available
-// as a global here (the renderer is sandboxed and has no require)
+// as a global here (the renderer is sandboxed and has no require). All
+// privileged work (file I/O, export, opening windows) goes through the
+// window.inkwell bridge set up by the preload.
+
 marked.setOptions({ breaks: true });
 
 let notes = [];
@@ -62,24 +67,41 @@ function renderNoteList() {
   }
 }
 
-// quick little convenience for study notes: {{ 2 + 2 }}
-// Vulnerability 2 - Code Injection
+// --8<-- [start:v2-code-injection]
+// quick little convenience for study notes: {{ 2 + 2 }} is computed in the preview.
+//
+// VULN: V2 - Code injection into an eval-family sink (CWE-94).
+// The text between the braces is any note content, and it is handed straight to
+// new Function and executed in the renderer. Besides doing arithmetic, a note
+// can run arbitrary JavaScript, e.g. {{ window.inkwell.exportPdf({markdown:'x',
+// title:'t', extraArgs:'; touch /tmp/pwned #'}) }}, which reaches the export
+// bridge (V3) and the command sink (V4). The fix is to not evaluate note content
+// as code: parse a tiny arithmetic grammar, or drop the feature.
 function expandInlineCalc(text) {
   return text.replace(/\{\{([^{}]+)\}\}/g, (_match, expr) => {
     try {
-      const value = new Function(`return (${expr});`)();
+      const value = new Function(`return (${expr});`)(); // VULN: V2
       return `<span class="calc-chip">${value}</span>`;
     } catch (err) {
       return `<span class="calc-chip calc-error">#ERR</span>`;
     }
   });
 }
+// --8<-- [end:v2-code-injection]
 
-// Vulnerability 1 - DOM Based XSS
+// --8<-- [start:v1-unsanitised-html]
+// VULN: V1 - Unsanitised content rendered as HTML (DOM-based XSS).
+// marked.parse turns the note into an HTML string, which is written to the DOM
+// with innerHTML and no sanitiser. A note body can therefore inject arbitrary
+// markup. Script does not run from a plain innerHTML assignment, but event
+// handlers do: an <img src=x onerror=...> or an <iframe srcdoc=...> fires and
+// becomes the entry point for the chain into V3/V4. The fix is to sanitise the
+// HTML (e.g. DOMPurify.sanitize) before inserting it, or render to text.
 function renderPreview() {
   const note = activeNote();
-  previewEl.innerHTML = note ? marked.parse(expandInlineCalc(note.body)) : '';
+  previewEl.innerHTML = note ? marked.parse(expandInlineCalc(note.body)) : ''; // VULN: V1
 }
+// --8<-- [end:v1-unsanitised-html]
 
 function renderEditor() {
   const note = activeNote();
@@ -279,7 +301,11 @@ document.getElementById('export-btn').addEventListener('click', () => {
   if (note) exportAsPdf(note);
 });
 
-// a note shared through an inkwell:// link: save it and open it
+document.getElementById('legacy-preview-btn').addEventListener('click', () => {
+  const note = activeNote();
+  if (note) window.inkwell.openLegacyPreview(note);
+});
+
 window.inkwell.onImportNote(async (content) => {
   const note = { id: `note-${Date.now()}`, title: 'Imported note', body: content, updated: Date.now() };
   await window.inkwell.saveNote(note);

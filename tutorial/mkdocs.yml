@@ -1,0 +1,80 @@
+# How Electron Works, and How It Breaks - tutorial site.
+#
+# Build/serve from THIS directory so snippet paths resolve against the repo root:
+#   cd tutorial && mkdocs serve
+#   cd tutorial && mkdocs build --strict
+# (The CI workflow cd's into tutorial/ for the same reason.)
+
+site_name: How Electron Works, and How It Breaks
+site_description: A hands-on tutorial on Electron internals and its vulnerability classes, built around the intentionally vulnerable Inkwell notes app.
+# Adjust these to the repo that actually hosts the site.
+site_url: https://dan1e1b.github.io/Inkwell/
+repo_url: https://github.com/Dan1e1B/Inkwell
+repo_name: Dan1e1B/Inkwell
+edit_uri: edit/main/tutorial/docs/
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.footer
+    - navigation.top
+    - content.code.copy
+    - content.code.annotate
+    - search.highlight
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep orange
+      accent: deep orange
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep orange
+      accent: deep orange
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path:
+        - ..
+      check_paths: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Electron internals:
+      - 1. What is Electron?: 01-what-is-electron.md
+      - 2. Processes and IPC: 02-processes-and-ipc.md
+      - 3. Preload and context isolation: 03-preload-and-context-isolation.md
+      - 4. Security settings: 04-security-settings.md
+      - 5. Building the notes app: 05-building-the-notes-app.md
+  - Vulnerabilities by example:
+      - Overview: vulns/index.md
+      - V1. Unsanitised content as HTML: vulns/01-unsanitised-html.md
+      - V2. Code injection: vulns/02-code-injection.md
+      - V3. Unsafe IPC / preload exposure: vulns/03-unsafe-ipc-preload.md
+      - V4. XSS escalating to RCE: vulns/04-xss-to-rce.md
+      - V5. Path traversal: vulns/05-path-traversal.md
+      - V6. Deep-link message progression: vulns/06-deep-link-mpv.md
+      - V7. Insecure configuration: vulns/07-insecure-configuration.md
+      - V8. Prototype pollution: vulns/08-prototype-pollution.md

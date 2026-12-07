@@ -1,0 +1,48 @@
+# Vulnerabilities by example
+
+!!! danger "Benign exploits only"
+    Every proof-of-concept in this chapter is harmless by design: it pops an
+    `alert`, writes a marker file to `/tmp`, or opens a dialog. None exfiltrate
+    data or call the network. Never swap in a real payload.
+
+This chapter walks one vulnerability class at a time. Each maps to a pattern from
+the PIC2 report *"A Dataset and Taxonomy of Vulnerable Electron Applications"* and
+every post follows the same structure:
+
+> **Vulnerable code → Exploit → Why it works → Fix → How detection tools see it.**
+
+## The classes
+
+| ID | Class | PIC reference | Covered by |
+|----|-------|---------------|-----------|
+| [V1](01-unsanitised-html.md) | Unsanitised content rendered as HTML | §2.2, DOMTyping | `renderer.js` `innerHTML` |
+| [V2](02-code-injection.md) | Code injection (eval-family sink) | §2.2 / §4.5 CWE-94, CoinDef | `renderer.js` `new Function` |
+| [V3](03-unsafe-ipc-preload.md) | Unsafe IPC / over-exposed preload | §2.2, XGuard | `preload.js` `exportPdf` |
+| [V4](04-xss-to-rce.md) | XSS escalating to RCE | §2.2 / §4.5 CWE-78, XGuard | `ipc-export.js` `exec` |
+| [V5](05-path-traversal.md) | Path traversal via unvalidated IPC input | §4.5 CWE-22 | `ipc-notes.js` |
+| [V6](06-deep-link-mpv.md) | Deep-link message progression | §2.1 Fig 3, Buzz to Boom | `deep-link.js` |
+| [V7](07-insecure-configuration.md) | Insecure `BrowserWindow` config | §2.1 Table 1 | `legacy-window.js` |
+| [V8](08-prototype-pollution.md) | Prototype pollution bypassing context isolation | §2.2, CoinDef | `legacy-preload.js` |
+
+## How they chain
+
+The individual flaws are small. The danger is in how they compose — exactly the
+real-world chains the PIC describes.
+
+```mermaid
+flowchart LR
+    V1[V1 unsanitised HTML] --> V3[V3 over-exposed bridge]
+    V2[V2 code injection] --> V3
+    V3 --> V4[V4 command sink = RCE]
+    V6[V6 deep link] --> V1
+    V7[V7 insecure config] --> V8[V8 prototype pollution]
+    V8 --> sink[(command execution)]
+```
+
+- **XSS → RCE (Teams shape):** V1 → V3 → V4. Fix V3 *or* V4 and the RCE closes.
+- **One-click deep link (Paperlib shape):** V6 → V1 → V3 → V4. Fix V6 and the
+  progression breaks before the renderer.
+- **Insecure window (Discord shape):** V7 enables V8, bypassing the guard on the
+  sink.
+
+Start with [V1](01-unsanitised-html.md).
