@@ -9,11 +9,16 @@
 
 ## Vulnerable code
 
-Inkwell's main window is hardened. Its opt-in **legacy preview** window is not — it
+Inkwell's main window is hardened. Its opt-in "legacy preview" window is not. It
 reproduces the Discord-era configuration on purpose:
 
-```js title="src/main/legacy-window.js (legacy window webPreferences)"
---8<-- "src/main/legacy-window.js:v7-webprefs"
+```js
+webPreferences: {
+  preload: path.join(__dirname, '..', 'preload', 'legacy-preload.js'),
+  nodeIntegration: false,
+  contextIsolation: false,
+  sandbox: false,
+},
 ```
 
 The two dangerous lines:
@@ -23,18 +28,17 @@ contextIsolation: false,
 sandbox: false,
 ```
 
-- `contextIsolation: false` — the page's JavaScript and the preload's JavaScript now
-  run in **one shared world** (instead of two separate ones).
-- `sandbox: false` — the operating-system sandbox around the renderer is removed.
+- `contextIsolation: false` means the page's JavaScript and the preload's JavaScript
+  now run in one shared world, instead of two separate ones.
+- `sandbox: false` means the operating-system sandbox around the renderer is removed.
 
-We deliberately keep `nodeIntegration: false`, so the window isn't *trivially*
-exploitable — the escalation in [V8](08-prototype-pollution.md) has to work for its
-RCE.
+We deliberately keep `nodeIntegration: false`, so the window is not *trivially*
+exploitable. The escalation in [V8](08-prototype-pollution.md) has to work for its RCE.
 
 ## Exploit (benign PoC)
 
-This post is an **observation**, not a payload. Open any note, click **Legacy
-preview**, open that window's DevTools, and run (from
+This post is an observation, not a payload. Open any note, click **Legacy preview**,
+open that window's DevTools, and run (from
 [`exploits/v7-insecure-configuration.md`](https://github.com/Dan1e1B/Inkwell/blob/main/exploits/v7-insecure-configuration.md)):
 
 ```js
@@ -42,16 +46,15 @@ typeof window.legacyExport   // "function"  -> preload globals are reachable
 typeof window.__legacyNote   // "object"    -> shared context
 ```
 
-Now do the same in the hardened **main** window: both are `undefined`. The page there
-cannot see the preload's world at all. That difference is the whole effect of the
-flag.
+Now do the same in the hardened main window: both are `undefined`. The page there
+cannot see the preload's world at all. That difference is the whole effect of the flag.
 
 ## Why it works
 
-With `contextIsolation: true`, the preload and the page run in two separate
-JavaScript worlds inside one window. Turn it off and they share a world: every
-variable, function, and built-in prototype the preload touches is now readable and
-writable by the page's untrusted scripts.
+With `contextIsolation: true`, the preload and the page run in two separate JavaScript
+worlds inside one window. Turn it off and they share a world: every variable, function
+and built-in prototype the preload touches is now readable and writable by the page's
+untrusted scripts.
 
 ```mermaid
 flowchart TB
@@ -68,32 +71,35 @@ flowchart TB
 That shared world is precisely what makes [V8](08-prototype-pollution.md) possible.
 
 !!! danger "The worse variant"
-    If you also set `nodeIntegration: true`, the page gets `require` directly, and
-    the [V1](01-unsanitised-html.md) injection alone becomes instant RCE — no bridge,
-    no pollution needed. That's the classic copied-from-an-old-tutorial mistake the
-    PIC calls out as unrealistically easy.
+    If you also set `nodeIntegration: true`, the page gets `require` directly, and the
+    [V1](01-unsanitised-html.md) injection alone becomes instant RCE: no bridge, no
+    pollution needed. That is the classic copied-from-an-old-tutorial mistake the PIC
+    calls out as unrealistically easy.
 
 ## Fix
 
 Use the same secure baseline as the main window, and pass per-window data through
 `contextBridge` instead of shared globals:
 
-```diff
-   webPreferences: {
-     preload: path.join(__dirname, '..', 'preload', 'legacy-preload.js'),
-     nodeIntegration: false,
--    contextIsolation: false,
--    sandbox: false,
-+    contextIsolation: true,
-+    sandbox: true,
-   },
+```js
+webPreferences: {
+  preload: path.join(__dirname, '..', 'preload', 'legacy-preload.js'),
+  nodeIntegration: false,
+  contextIsolation: true,
+  sandbox: true,
+},
 ```
 
 ## How detection tools see it
 
-Insecure `webPreferences` are the easiest Electron problem to catch *statically* —
-they're visible in the source without running anything. **Electronegativity** and
-XGuard's companion scanner both flag `contextIsolation:false`, `nodeIntegration:true`
-and `sandbox:false` directly.
+Insecure `webPreferences` are the easiest Electron problem to catch statically,
+because they are visible in the source without running anything. **Electronegativity**
+and XGuard's companion scanner both flag `contextIsolation:false`,
+`nodeIntegration:true` and `sandbox:false` directly.
+
+## Get the final file
+
+[:material-file-code-outline: View legacy-window.js on GitHub](https://github.com/Dan1e1B/Inkwell/blob/main/src/main/legacy-window.js){ .md-button }
+[:material-download: Download legacy-window.js](https://raw.githubusercontent.com/Dan1e1B/Inkwell/main/src/main/legacy-window.js){ .md-button }
 
 → Next: [V8. Prototype pollution](08-prototype-pollution.md)

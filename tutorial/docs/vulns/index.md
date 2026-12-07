@@ -2,14 +2,15 @@
 
 !!! danger "Benign exploits only"
     Every proof-of-concept in this chapter is harmless by design: it pops an
-    `alert`, writes a marker file to `/tmp`, or opens a dialog. None exfiltrate
-    data or call the network. Never swap in a real payload.
+    `alert`, writes a marker file to `/tmp`, or opens a dialog. None exfiltrate data
+    or call the network. Never swap in a real payload.
 
-This chapter walks one vulnerability class at a time. Each maps to a pattern from
-the PIC2 report *"A Dataset and Taxonomy of Vulnerable Electron Applications"* and
-every post follows the same structure:
+This chapter walks one vulnerability class at a time. Each maps to a pattern from the
+PIC2 report *"A Dataset and Taxonomy of Vulnerable Electron Applications"* and every
+post follows the same structure:
 
-> **Vulnerable code → Exploit → Why it works → Fix → How detection tools see it.**
+> **vulnerable code, then exploit, then why it works, then fix, then how detection
+> tools see it.**
 
 ## The classes
 
@@ -26,7 +27,7 @@ every post follows the same structure:
 
 ## How they chain
 
-The individual flaws are small. The danger is in how they compose — exactly the
+The individual flaws are small. The danger is in how they compose, exactly the
 real-world chains the PIC describes.
 
 ```mermaid
@@ -39,10 +40,9 @@ flowchart LR
     V8 --> sink[(command execution)]
 ```
 
-- **XSS → RCE (Teams shape):** V1 → V3 → V4. Fix V3 *or* V4 and the RCE closes.
-- **One-click deep link (Paperlib shape):** V6 → V1 → V3 → V4. Fix V6 and the
-  progression breaks before the renderer.
-- **Insecure window (Discord shape):** V7 enables V8, bypassing the guard on the
-  sink.
+- **XSS to RCE (Teams shape):** V1 then V3 then V4. Fix V3 or V4 and the RCE closes.
+- **One-click deep link (Paperlib shape):** V6 then V1 then V3 then V4. Fix V6 and
+  the progression breaks before the renderer.
+- **Insecure window (Discord shape):** V7 enables V8, bypassing the guard on the sink.
 
 Start with [V1](01-unsanitised-html.md).

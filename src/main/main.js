@@ -21,7 +21,6 @@ const { registerExportHandlers } = require('./ipc-export');
 const { registerDeepLink, handleLaunchArgs } = require('./deep-link');
 const { registerLegacyWindow } = require('./legacy-window');
 
-// --8<-- [start:create-main-window]
 function createMainWindow() {
   const win = new BrowserWindow({
     width: 1100,
@@ -41,7 +40,6 @@ function createMainWindow() {
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   return win;
 }
-// --8<-- [end:create-main-window]
 
 // Only one running copy of the app, so a second launch forwards its link to the
 // first instance instead of starting over.

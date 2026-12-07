@@ -1,10 +1,7 @@
 // IPC handlers for note CRUD.
 //
 // The renderer is sandboxed and cannot touch the filesystem, so every read and
-// write goes through these handlers. That makes this file the trust boundary:
-// the `note.id` and `id` values arriving here come from the renderer, which in
-// turn renders untrusted note content, so they must be treated as attacker
-// input.
+// write goes through these handlers. The note id arriving here is attacker input.
 
 const path = require('path');
 const fs = require('fs');
@@ -18,20 +15,10 @@ const {
   seedWelcomeNote,
 } = require('./notes-store');
 
-// Turn a note id into the file it is stored in.
-//
-// VULN: V5 - Missing IPC input validation -> path traversal (CWE-22).
-// The id is concatenated straight into a path with no check that it stays
-// inside NOTES_DIR. An id like "../../../../tmp/evil" (or one that deletes a
-// file outside the notes folder) escapes the notes directory entirely. The fix
-// is to reject anything that is not a plain slug, e.g.
-//   if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error('bad note id');
-// or to anchor with path.basename(id).
-// --8<-- [start:v5-path]
+// VULN: V5 - path traversal: id is joined into a path with no validation.
 function noteFilePath(id) {
   return path.join(NOTES_DIR, `${id}.md`);
 }
-// --8<-- [end:v5-path]
 
 function listNotes() {
   ensureNotesDir();
@@ -53,7 +40,6 @@ function listNotes() {
 function registerNoteHandlers() {
   ipcMain.handle('notes:list', () => listNotes());
 
-  // --8<-- [start:v5-handlers]
   ipcMain.handle('notes:save', (_event, note) => {
     ensureNotesDir();
     fs.writeFileSync(noteFilePath(note.id), serializeNote(note), 'utf8'); // VULN: V5
@@ -65,7 +51,6 @@ function registerNoteHandlers() {
     if (fs.existsSync(p)) fs.unlinkSync(p);
     return { ok: true };
   });
-  // --8<-- [end:v5-handlers]
 }
 
 module.exports = { registerNoteHandlers, noteFilePath };

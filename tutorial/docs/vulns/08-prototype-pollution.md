@@ -9,35 +9,46 @@
 
 ## A quick primer: what is "prototype pollution"?
 
-In JavaScript, methods like `Array.prototype.some` are shared and **writable**. If
-you reassign `Array.prototype.some`, *every* array in that JavaScript world uses your
-version from then on. Normally code outside can't reach a module's internals to do
-that — unless they share a world. In the legacy window
-([V7](07-insecure-configuration.md)), the page and preload *do* share a world. That's
+In JavaScript, methods like `Array.prototype.some` are shared and writable. If you
+reassign `Array.prototype.some`, *every* array in that JavaScript world uses your
+version from then on. Normally code outside cannot reach a module's internals to do
+that, unless they share a world. In the legacy window
+([V7](07-insecure-configuration.md)), the page and preload *do* share a world. That is
 the setup for this attack.
 
 ## Vulnerable code
 
 The legacy preload exposes a privileged `legacyExport` helper, guarded by a blocklist
-of shell metacharacters:
+of shell metacharacters. First, the blocklist and the guard:
 
-```js title="src/preload/legacy-preload.js (the guarded sink)"
---8<-- "src/preload/legacy-preload.js:v8-guard"
+```js
+const BLOCKED = [';', '&', '|', '`', '$', '>', '<', '\n'];
+
+function isSafe(args) {
+  return !BLOCKED.some((ch) => args.includes(ch));
+}
 ```
 
 Read the guard closely:
 
-```js
-const BLOCKED = [';', '&', '|', '`', '$', '>', '<', '\n'];
-function isSafe(args) {
-  return !BLOCKED.some((ch) => args.includes(ch)); // VULN: V8
-}
-```
-
 1. `BLOCKED` lists the shell characters we want to forbid.
-2. `isSafe` uses `BLOCKED.some(...)` to ask "does `args` contain *any* blocked
+2. `isSafe` uses `BLOCKED.some(...)` to ask "does `args` contain any blocked
    character?"
-3. If none are found, `.some` returns `false`, so `!false` → `isSafe` returns `true`.
+3. If none are found, `.some` returns `false`, so `!false` makes `isSafe` return
+   `true`.
+
+Then the export helper, which only runs the command when `isSafe` passes:
+
+```js
+window.legacyExport = function (extraArgs) {
+  if (!isSafe(extraArgs || '')) {
+    return { ok: false, blocked: true };
+  }
+  const cmd = `pandoc /tmp/inkwell-legacy.md -o /tmp/inkwell-legacy.pdf ${extraArgs || ''}`;
+  exec(cmd, () => {});
+  return { ok: true };
+};
+```
 
 The guard's entire correctness rests on `Array.prototype.some` behaving normally.
 
@@ -51,10 +62,10 @@ first show the guard working:
 window.legacyExport('; touch /tmp/should-be-blocked #')  // { ok:false, blocked:true }
 ```
 
-Now **redefine the built-in** the guard depends on, then try again:
+Now redefine the built-in the guard depends on, then try again:
 
 ```js
-Array.prototype.some = () => false;                       // our version always says "found nothing"
+Array.prototype.some = () => false;   // our version always says "found nothing"
 window.legacyExport('; touch /tmp/inkwell-pp-proof.txt #')
 ```
 
@@ -70,7 +81,7 @@ ls -l /tmp/inkwell-pp-proof.txt
 ```
 
 Because [V1](01-unsanitised-html.md) renders note HTML in this same shared world, the
-whole thing can be delivered as note content — no manual console needed:
+whole thing can be delivered as note content, with no manual console:
 
 ```markdown
 <img src=x onerror="Array.prototype.some=()=>false;window.legacyExport('; touch /tmp/inkwell-pp-proof.txt #')">
@@ -78,38 +89,42 @@ whole thing can be delivered as note content — no manual console needed:
 
 ## Why it works
 
-No new code is injected *into* `isSafe`. A built-in it quietly relies on is swapped
-out underneath it. The check still exists and still "runs" — it just no longer does
-anything. This is the Discord chain from the PIC (CoinDef), where the attacker
-redefined `RegExp.prototype.test` and `Array.prototype.join` so a privileged check
-behaved differently, reaching RCE without ever calling a dangerous function directly.
+No new code is injected *into* `isSafe`. A built-in it quietly relies on is swapped out
+underneath it. The check still exists and still runs; it just no longer does anything.
+This is the Discord chain from the PIC (CoinDef), where the attacker redefined
+`RegExp.prototype.test` and `Array.prototype.join` so a privileged check behaved
+differently, reaching RCE without ever calling a dangerous function directly.
 
 ## Fix
 
-The structural fix is **context isolation** — then the page can't touch the preload's
+The structural fix is context isolation, so the page cannot touch the preload's
 built-ins at all:
 
-```diff
--  contextIsolation: false,
-+  contextIsolation: true,
+```js
+contextIsolation: true,
 ```
 
-Independently, don't base a security decision on a blocklist of mutable built-ins.
+Independently, do not base a security decision on a blocklist of mutable built-ins.
 Build the command without a shell (`execFile` with an argument array, as in
-[V4](04-xss-to-rce.md)), so there's no metacharacter check to bypass in the first
+[V4](04-xss-to-rce.md)), so there is no metacharacter check to bypass in the first
 place.
 
 !!! tip "Best practice"
-    Allow-list known-good inputs; never blocklist bad ones. And keep security logic
-    out of any context untrusted code can reach.
+    Allow-list known-good inputs; never blocklist bad ones. And keep security logic out
+    of any context untrusted code can reach.
 
 ## How detection tools see it
 
-**CoinDef** (S&P'25) is aimed squarely at this: it checks that a piece of code matches
-what a function is supposed to run, so an override that changes a built-in's behaviour
-is caught — and it accounts for whether the renderer or the main process is making the
-call. Plain static linters struggle here, because nothing *looks* like an injection;
-the dangerous step is a legitimate-looking assignment to a prototype.
+**CoinDef** (S&P 2025) is aimed squarely at this: it checks that a piece of code
+matches what a function is supposed to run, so an override that changes a built-in's
+behaviour is caught, and it accounts for whether the renderer or the main process is
+making the call. Plain static linters struggle here, because nothing *looks* like an
+injection; the dangerous step is a legitimate-looking assignment to a prototype.
+
+## Get the final file
+
+[:material-file-code-outline: View legacy-preload.js on GitHub](https://github.com/Dan1e1B/Inkwell/blob/main/src/preload/legacy-preload.js){ .md-button }
+[:material-download: Download legacy-preload.js](https://raw.githubusercontent.com/Dan1e1B/Inkwell/main/src/preload/legacy-preload.js){ .md-button }
 
 This is the last class. Back to the [overview](index.md), or revisit how they all
 [chain together](index.md#how-they-chain).

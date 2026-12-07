@@ -1,6 +1,5 @@
 ---
 hide:
-  - navigation
   - toc
 ---
 
@@ -8,7 +7,7 @@ hide:
 
 # How Electron Works, and How It Breaks
 
-<p class="ink-tagline">A hands-on tutorial that builds Electron up from first principles and then takes it apart — grounded in one small, <em>deliberately vulnerable</em> notes app called Inkwell.</p>
+<p class="ink-tagline">A hands-on tutorial that builds Electron up from first principles and then takes it apart, grounded in one small, <em>deliberately vulnerable</em> notes app called Inkwell.</p>
 
 [Start the tutorial](01-what-is-electron.md){ .md-button .md-button--primary }
 [Browse the vulnerabilities](vulns/index.md){ .md-button }
@@ -24,7 +23,7 @@ hide:
 ## Who this is for
 
 Developers and security students who know some JavaScript but have never looked
-inside Electron. No prior desktop-app or security experience is assumed — every
+inside Electron. No prior desktop-app or security experience is assumed; every
 idea is introduced from scratch, one step at a time. By the end you will know how
 the main/renderer split works, why a web bug in a desktop app can become remote
 code execution, and what each of Electron's security settings actually protects
@@ -41,7 +40,7 @@ The tutorial has two halves.
     ---
 
     What the framework is, how its processes talk, and what the preload bridge
-    and the security flags do. No attacks yet — just the mental model you need.
+    and the security flags do. No attacks yet, just the mental model you need.
 
     [:octicons-arrow-right-24: Start here](01-what-is-electron.md)
 
@@ -70,7 +69,7 @@ used throughout.
 | [V4](vulns/04-xss-to-rce.md) | XSS escalating to RCE | Microsoft Teams (XGuard) |
 | [V5](vulns/05-path-traversal.md) | Path traversal via unvalidated IPC input | CWE-22 |
 | [V6](vulns/06-deep-link-mpv.md) | Custom-protocol / deep-link message progression | Paperlib (Buzz to Boom) |
-| [V7](vulns/07-insecure-configuration.md) | Insecure `BrowserWindow` configuration | — |
+| [V7](vulns/07-insecure-configuration.md) | Insecure `BrowserWindow` configuration | (none) |
 | [V8](vulns/08-prototype-pollution.md) | Prototype pollution bypassing context isolation | Discord (CoinDef) |
 
 ## Run the app first

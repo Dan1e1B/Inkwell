@@ -1,5 +1,5 @@
 /* ============================================================
-   Inkwell tutorial — custom theme polish
+   Inkwell tutorial custom theme polish
    Light is the default; dark overrides live at the bottom.
    ============================================================ */
 
@@ -112,9 +112,11 @@
 .md-nav__title {
   color: var(--ink-muted);
 }
+/* active link keeps the SAME weight as the others, so a long title that fits
+   on one line when inactive does not wrap to two lines when selected */
 .md-nav__item .md-nav__link--active {
   color: var(--ink-indigo);
-  font-weight: 700;
+  font-weight: inherit;
 }
 .md-nav__link:hover {
   color: var(--ink-indigo);

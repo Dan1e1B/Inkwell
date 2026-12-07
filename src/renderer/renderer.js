@@ -67,16 +67,9 @@ function renderNoteList() {
   }
 }
 
-// --8<-- [start:v2-code-injection]
-// quick little convenience for study notes: {{ 2 + 2 }} is computed in the preview.
+// A convenience for study notes: {{ 2 + 2 }} is computed in the preview.
 //
-// VULN: V2 - Code injection into an eval-family sink (CWE-94).
-// The text between the braces is any note content, and it is handed straight to
-// new Function and executed in the renderer. Besides doing arithmetic, a note
-// can run arbitrary JavaScript, e.g. {{ window.inkwell.exportPdf({markdown:'x',
-// title:'t', extraArgs:'; touch /tmp/pwned #'}) }}, which reaches the export
-// bridge (V3) and the command sink (V4). The fix is to not evaluate note content
-// as code: parse a tiny arithmetic grammar, or drop the feature.
+// VULN: V2 - code injection: note text between the braces is run via new Function.
 function expandInlineCalc(text) {
   return text.replace(/\{\{([^{}]+)\}\}/g, (_match, expr) => {
     try {
@@ -87,21 +80,12 @@ function expandInlineCalc(text) {
     }
   });
 }
-// --8<-- [end:v2-code-injection]
 
-// --8<-- [start:v1-unsanitised-html]
-// VULN: V1 - Unsanitised content rendered as HTML (DOM-based XSS).
-// marked.parse turns the note into an HTML string, which is written to the DOM
-// with innerHTML and no sanitiser. A note body can therefore inject arbitrary
-// markup. Script does not run from a plain innerHTML assignment, but event
-// handlers do: an <img src=x onerror=...> or an <iframe srcdoc=...> fires and
-// becomes the entry point for the chain into V3/V4. The fix is to sanitise the
-// HTML (e.g. DOMPurify.sanitize) before inserting it, or render to text.
+// VULN: V1 - unsanitised content rendered as HTML: note body goes to innerHTML.
 function renderPreview() {
   const note = activeNote();
   previewEl.innerHTML = note ? marked.parse(expandInlineCalc(note.body)) : ''; // VULN: V1
 }
-// --8<-- [end:v1-unsanitised-html]
 
 function renderEditor() {
   const note = activeNote();

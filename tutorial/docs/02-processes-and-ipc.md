@@ -3,7 +3,7 @@
 !!! abstract "What you'll learn"
     - The difference between the main process and renderer processes
     - Why the renderer cannot (and should not) touch the filesystem directly
-    - How the two talk over IPC, read one line at a time
+    - How the two talk over IPC, one small piece at a time
 
 ## Concept
 
@@ -13,8 +13,8 @@ the app into two kinds of process, and the split is the whole point.
 - **The main process** starts the app, has full Node.js and operating-system
   access, and creates windows. There is exactly one.
 - **Renderer processes** each host one window and the web page inside it. By
-  default they are sandboxed — they can draw a UI but have **no** direct access to
-  files, processes, or the network.
+  default they are sandboxed: they can draw a UI but have no direct access to files,
+  processes, or the network.
 
 ```mermaid
 flowchart TB
@@ -31,16 +31,16 @@ flowchart TB
 ```
 
 Why split it this way? So that a bug in the web page you are showing cannot, by
-itself, read the user's files. The renderer is treated as the *untrusted* part.
+itself, read the user's files. The renderer is treated as the untrusted part.
 
-### If the renderer can't touch files, how does "Save" work?
+### If the renderer cannot touch files, how does "Save" work?
 
 It asks the main process to do it, by sending a message. That messaging channel is
 called **Inter-Process Communication (IPC)**. The recommended pattern is a simple
-request/response:
+request and response:
 
-- the renderer **calls** `ipcRenderer.invoke('some-channel', data)` and waits for
-  a reply;
+- the renderer **calls** `ipcRenderer.invoke('some-channel', data)` and waits for a
+  reply;
 - the main process **answers** with `ipcMain.handle('some-channel', handler)`.
 
 Think of `invoke` as "ask a question on this channel" and `handle` as "here is how
@@ -61,47 +61,56 @@ sequenceDiagram
 
 ## Hands-on: Inkwell's note handlers
 
-Inkwell stores each note as a file. The renderer can't write files, so saving and
-deleting are done by two handlers in the main process. Here they are:
+Inkwell stores each note as a file. The renderer cannot write files, so saving goes
+through a handler in the main process. Let's build it up one piece at a time.
 
-```js title="src/main/ipc-notes.js (save + delete handlers)"
---8<-- "src/main/ipc-notes.js:v5-handlers"
+First, the main process offers a service on the `notes:save` channel:
+
+```js
+ipcMain.handle('notes:save', (_event, note) => {
+  // ...
+});
 ```
 
-Let's read the first handler, line by line, as if you had never seen `ipcMain`
-before:
+`ipcMain.handle('notes:save', ...)` means "when a message arrives on the
+`notes:save` channel, run this function." The function receives an `_event` object
+(we do not use it, hence the underscore) and `note`, the data the renderer sent.
 
-1. `ipcMain.handle('notes:save', ...)` — "when a message arrives on the
-   `notes:save` channel, run this function." This is the main process offering a
-   service.
-2. `(_event, note) => { ... }` — the function receives two things: an `_event`
-   object (we don't use it, hence the underscore) and `note`, the data the
-   renderer sent.
-3. `ensureNotesDir()` — make sure the notes folder exists before writing into it.
-4. `fs.writeFileSync(noteFilePath(note.id), serializeNote(note), 'utf8')` — turn
-   the note into text and write it to its file. `noteFilePath(note.id)` works out
-   *which* file from the note's `id`.
-5. `return { ok: true }` — the reply that travels back to the renderer.
+Inside, it makes sure the notes folder exists, then writes the note to its file:
 
-The `notes:delete` handler is the same shape: it receives an `id`, works out the
+```js
+ensureNotesDir();
+fs.writeFileSync(noteFilePath(note.id), serializeNote(note), 'utf8');
+```
+
+`noteFilePath(note.id)` works out *which* file to write from the note's `id`.
+`serializeNote(note)` turns the note object into the text we store.
+
+Finally, it sends a reply back to the renderer:
+
+```js
+return { ok: true };
+```
+
+The `notes:delete` handler has the same shape: it receives an `id`, works out the
 file, and deletes it if it exists.
 
 !!! warning "Every handler is a door"
-    Each `ipcMain.handle(...)` is a new entry point that the renderer — and any
-    attacker-controlled content running inside it — can call. So the main process
-    must treat `note` and `id` as **untrusted input**. Notice step 4 trusts
-    `note.id` completely to build a file path. That exact line is the flaw we
-    study in [V5 (path traversal)](vulns/05-path-traversal.md).
-
-??? note "The complete module: `src/main/ipc-notes.js`"
-    ```js
-    --8<-- "src/main/ipc-notes.js"
-    ```
+    Each `ipcMain.handle(...)` is a new entry point that the renderer, and any
+    attacker-controlled content running inside it, can call. So the main process
+    must treat `note` and `id` as untrusted input. Notice the save handler trusts
+    `note.id` completely to build a file path. That exact line is the flaw we study
+    in [V5 (path traversal)](vulns/05-path-traversal.md).
 
 !!! tip "Key takeaways"
     - One privileged main process; many sandboxed renderers.
     - Renderers ask the main process to do privileged work over IPC.
     - `invoke` asks, `handle` answers; the channel name is just an agreed address.
-    - Every handler must validate its input — it is reachable by untrusted code.
+    - Every handler must validate its input, because untrusted code can call it.
+
+## Get the final file
+
+[:material-file-code-outline: View ipc-notes.js on GitHub](https://github.com/Dan1e1B/Inkwell/blob/main/src/main/ipc-notes.js){ .md-button }
+[:material-download: Download ipc-notes.js](https://raw.githubusercontent.com/Dan1e1B/Inkwell/main/src/main/ipc-notes.js){ .md-button }
 
 → Next: [Preload and context isolation](03-preload-and-context-isolation.md)

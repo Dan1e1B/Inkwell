@@ -1,9 +1,7 @@
 // IPC handlers for "Export as PDF" and for the settings file.
 //
-// Export shells out to the user's pandoc install. A power-user setting lets you
-// pass extra pandoc flags (--toc, a custom --template, ...). That one
-// convenience is what turns an ordinary renderer bug into remote code
-// execution: see the command built below.
+// Export shells out to the user's pandoc install, with an optional power-user
+// pandoc-flags setting. That convenience is what V4 abuses.
 
 const path = require('path');
 const fs = require('fs');
@@ -33,16 +31,6 @@ function registerExportHandlers() {
     shell.showItemInFolder(targetPath);
   });
 
-  // VULN: V4 - OS command injection / XSS escalating to RCE (CWE-78).
-  // `extraArgs` is interpolated into a shell string and handed to exec(). The
-  // settings UI only ever sends benign pandoc flags, but the IPC channel does
-  // not know or care who the caller is, so any renderer code (including a
-  // script injected via V1/V2) can call it with its own `extraArgs` such as
-  // '; touch /tmp/pwned #' and run an arbitrary command in the main process.
-  // The fix is to never build a shell string from caller input: use
-  // execFile('pandoc', [tmpMd, '-o', filePath]) and drop extraArgs, or
-  // validate it against a strict allow-list of known pandoc flags.
-  // --8<-- [start:v4-handler]
   ipcMain.handle('export-pdf', async (_event, { markdown, title, extraArgs }) => {
     const { canceled, filePath } = await dialog.showSaveDialog({
       title: 'Export as PDF',
@@ -55,7 +43,8 @@ function registerExportHandlers() {
     fs.writeFileSync(tmpMd, markdown, 'utf8');
 
     return new Promise((resolve) => {
-      const cmd = `pandoc "${tmpMd}" -o "${filePath}" ${extraArgs || ''}`; // VULN: V4
+      // VULN: V4 - OS command injection: extraArgs is interpolated into a shell string.
+      const cmd = `pandoc "${tmpMd}" -o "${filePath}" ${extraArgs || ''}`;
       exec(cmd, (error, _stdout, stderr) => {
         fs.unlink(tmpMd, () => {});
         if (error) {
@@ -66,7 +55,6 @@ function registerExportHandlers() {
       });
     });
   });
-  // --8<-- [end:v4-handler]
 }
 
 module.exports = { registerExportHandlers };
