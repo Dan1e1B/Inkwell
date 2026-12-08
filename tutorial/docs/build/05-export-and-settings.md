@@ -73,9 +73,18 @@ through [V3](../vulns/03-unsafe-ipc-preload.md), and lands in the shell at
 [V4](../vulns/04-xss-to-rce.md). The [V4 chapter](../vulns/04-xss-to-rce.md) walks the
 full attack.
 
-## Get the final file
+## The finished files
 
-[:material-file-code-outline: View ipc-export.js](https://github.com/Dan1e1B/Inkwell/blob/main/src/main/ipc-export.js){ .md-button }
-[:material-download: Download ipc-export.js](https://raw.githubusercontent.com/Dan1e1B/Inkwell/main/src/main/ipc-export.js){ .md-button }
+=== "src/main/ipc-export.js"
+
+    ```js
+    --8<-- "src/main/ipc-export.js"
+    ```
+
+=== "src/preload/preload.js"
+
+    ```js
+    --8<-- "src/preload/preload.js"
+    ```
 
 → Next: [Sharing and the legacy window](06-sharing-and-legacy.md)

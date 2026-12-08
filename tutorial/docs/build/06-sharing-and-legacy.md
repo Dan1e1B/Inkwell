@@ -95,10 +95,24 @@ Now go break them. The [Vulnerabilities by example](../vulns/index.md) group tak
 one in turn: it shows the exploit (with a benign proof-of-concept), explains why it
 works, and fixes it.
 
-## Get the final files
+## The finished files
 
-[:material-file-code-outline: View deep-link.js](https://github.com/Dan1e1B/Inkwell/blob/main/src/main/deep-link.js){ .md-button }
-[:material-file-code-outline: View legacy-window.js](https://github.com/Dan1e1B/Inkwell/blob/main/src/main/legacy-window.js){ .md-button }
-[:material-file-code-outline: View legacy-preload.js](https://github.com/Dan1e1B/Inkwell/blob/main/src/preload/legacy-preload.js){ .md-button }
+=== "src/main/deep-link.js"
+
+    ```js
+    --8<-- "src/main/deep-link.js"
+    ```
+
+=== "src/main/legacy-window.js"
+
+    ```js
+    --8<-- "src/main/legacy-window.js"
+    ```
+
+=== "src/preload/legacy-preload.js"
+
+    ```js
+    --8<-- "src/preload/legacy-preload.js"
+    ```
 
 → Next: [Vulnerabilities by example](../vulns/index.md)

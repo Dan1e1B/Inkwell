@@ -62,13 +62,17 @@ previewEl.innerHTML = note ? marked.parse(expandInlineCalc(note.body)) : '';
 
 ## The result
 
-The preview now renders markdown live, and `{{ 3 * 40 + 15 }}` shows as `135`:
+The preview pane now fills in: markdown renders live on the right, and
+`{{ 3 * 40 + 15 }}` shows as `135`.
 
 ![The split editor with markdown on the left and the live preview on the right](../images/app-main.png)
 
-## Get the final file
+## The finished file
 
-[:material-file-code-outline: View renderer.js](https://github.com/Dan1e1B/Inkwell/blob/main/src/renderer/renderer.js){ .md-button }
-[:material-download: Download renderer.js](https://raw.githubusercontent.com/Dan1e1B/Inkwell/main/src/renderer/renderer.js){ .md-button }
+=== "src/renderer/renderer.js"
+
+    ```js
+    --8<-- "src/renderer/renderer.js"
+    ```
 
 → Next: [Export and settings](05-export-and-settings.md)

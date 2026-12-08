@@ -106,14 +106,30 @@ Then save whenever the user edits the textarea, and refresh the sidebar.
 
 ## The result
 
-The sidebar now lists real notes loaded from disk, and edits are written back:
+The sidebar now lists real notes loaded from disk, and selecting one shows its text
+in the editor. The preview pane on the right is still empty, because we add the
+markdown preview in the next step.
 
-![The sidebar listing notes loaded from disk](../images/app-main.png)
+![The sidebar listing notes from disk, with the editor filled and the preview still empty](../images/app-step3-notes.png)
 
-## Get the final files
+## The finished files
 
-[:material-file-code-outline: View ipc-notes.js](https://github.com/Dan1e1B/Inkwell/blob/main/src/main/ipc-notes.js){ .md-button }
-[:material-file-code-outline: View notes-store.js](https://github.com/Dan1e1B/Inkwell/blob/main/src/main/notes-store.js){ .md-button }
-[:material-file-code-outline: View preload.js](https://github.com/Dan1e1B/Inkwell/blob/main/src/preload/preload.js){ .md-button }
+=== "src/main/ipc-notes.js"
+
+    ```js
+    --8<-- "src/main/ipc-notes.js"
+    ```
+
+=== "src/main/notes-store.js"
+
+    ```js
+    --8<-- "src/main/notes-store.js"
+    ```
+
+=== "src/preload/preload.js"
+
+    ```js
+    --8<-- "src/preload/preload.js"
+    ```
 
 → Next: [Markdown preview](04-markdown-preview.md)

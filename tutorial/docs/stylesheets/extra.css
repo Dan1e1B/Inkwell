@@ -210,6 +210,13 @@
   transform: translateY(-1px);
 }
 
+/* ---------- Tabbed "finished files" code boxes ---------- */
+/* keep a long file from filling the page: scroll inside the tab instead */
+.md-typeset .tabbed-set .highlight {
+  max-height: 30rem;
+  overflow: auto;
+}
+
 /* ---------- Mermaid diagrams ---------- */
 .md-typeset .mermaid {
   margin: 1.2rem auto;

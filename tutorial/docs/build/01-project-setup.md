@@ -118,13 +118,27 @@ And a minimal page at `src/renderer/index.html`:
 npm start
 ```
 
-A window opens with the word **Inkwell** in it. It does nothing yet, but the main
-process, the preload, and the renderer are now wired together. Everything from here
-is filling in these three files.
+A window opens with the word **Inkwell** in it, like this:
 
-## Get the final files
+![An empty Inkwell window showing just the app name](../images/app-step1-empty.png)
 
-[:material-file-code-outline: View main.js](https://github.com/Dan1e1B/Inkwell/blob/main/src/main/main.js){ .md-button }
-[:material-file-code-outline: View preload.js](https://github.com/Dan1e1B/Inkwell/blob/main/src/preload/preload.js){ .md-button }
+It does nothing yet, but the main process, the preload, and the renderer are now
+wired together. Everything from here is filling in these three files.
+
+## The finished files
+
+The completed files for this step. Switch tabs to see each one.
+
+=== "src/main/main.js"
+
+    ```js
+    --8<-- "src/main/main.js"
+    ```
+
+=== "src/preload/preload.js"
+
+    ```js
+    --8<-- "src/preload/preload.js"
+    ```
 
 → Next: [The window and UI](02-the-window-and-ui.md)
