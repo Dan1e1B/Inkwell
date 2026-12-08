@@ -82,7 +82,14 @@ nav:
       - 2. Processes and IPC: 02-processes-and-ipc.md
       - 3. Preload and context isolation: 03-preload-and-context-isolation.md
       - 4. Security settings: 04-security-settings.md
-      - 5. Building the notes app: 05-building-the-notes-app.md
+  - Build the notes app:
+      - Overview: build/index.md
+      - 1. Project setup: build/01-project-setup.md
+      - 2. The window and UI: build/02-the-window-and-ui.md
+      - 3. Storing notes: build/03-storing-notes.md
+      - 4. Markdown preview: build/04-markdown-preview.md
+      - 5. Export and settings: build/05-export-and-settings.md
+      - 6. Sharing and the legacy window: build/06-sharing-and-legacy.md
   - Vulnerabilities by example:
       - Overview: vulns/index.md
       - V1. Unsanitised content as HTML: vulns/01-unsanitised-html.md

@@ -21,7 +21,7 @@ Step by step, here is why it is a problem:
 1. The function takes one argument, `payload`, and passes it to the `export-pdf`
    channel unchanged.
 2. The export handler reads `payload.extraArgs` and puts it into a shell command (we
-   saw this in [chapter 5](../05-building-the-notes-app.md)).
+   saw this in [the export step](../build/05-export-and-settings.md)).
 3. So whoever calls `exportPdf` effectively chooses part of a shell command.
 4. The Settings UI calls it with safe flags, but the bridge has no way to know the
    caller *is* the Settings UI. Any script running in the page can call it too.

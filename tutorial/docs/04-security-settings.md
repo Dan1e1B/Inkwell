@@ -104,4 +104,4 @@ one, which is part of why injected markup runs so freely in
 [:material-file-code-outline: View legacy-window.js](https://github.com/Dan1e1B/Inkwell/blob/main/src/main/legacy-window.js){ .md-button }
 [:material-download: Download legacy-window.js](https://raw.githubusercontent.com/Dan1e1B/Inkwell/main/src/main/legacy-window.js){ .md-button }
 
-→ Next: [Building the notes app](05-building-the-notes-app.md)
+→ Next: [Build the notes app](build/index.md)

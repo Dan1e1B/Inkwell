@@ -10,7 +10,7 @@
 ## Vulnerable code
 
 This is the sink the earlier flaws aim at. It is the last step of the export handler
-from [chapter 5](../05-building-the-notes-app.md):
+from [the build group](../build/05-export-and-settings.md):
 
 ```js
 const cmd = `pandoc "${tmpMd}" -o "${filePath}" ${extraArgs || ''}`;

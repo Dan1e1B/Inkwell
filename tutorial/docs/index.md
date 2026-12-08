@@ -31,7 +31,7 @@ against.
 
 ## How it is organised
 
-The tutorial has two halves.
+The tutorial has three parts.
 
 <div class="grid cards" markdown>
 
@@ -43,6 +43,15 @@ The tutorial has two halves.
     and the security flags do. No attacks yet, just the mental model you need.
 
     [:octicons-arrow-right-24: Start here](01-what-is-electron.md)
+
+-   :material-hammer-wrench: **Build the notes app**
+
+    ---
+
+    Build Inkwell from an empty folder to the finished app, one feature at a time,
+    with a note flagged each time a vulnerability is introduced.
+
+    [:octicons-arrow-right-24: Start building](build/index.md)
 
 -   :material-bug: **Vulnerabilities by example**
 
