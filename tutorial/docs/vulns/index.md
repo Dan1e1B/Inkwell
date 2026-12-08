@@ -12,6 +12,16 @@ post follows the same structure:
 > **vulnerable code, then exploit, then why it works, then fix, then how detection
 > tools see it.**
 
+!!! info "Why these classes, and not others"
+    This list is not arbitrary. Four of the classes are the patterns the PIC teaches by
+    example (§2.2): XSS escalating to RCE (V1, V3, V4), unsanitised content rendered as
+    HTML (V1), unsafe IPC / preload exposure (V3), and prototype pollution (V8). The
+    deep-link message progression (V6) is the Paperlib zero-day the PIC walks through in
+    §2.1. And the PIC's own dataset (§4.5) finds cross-site scripting, code injection
+    (V2) and path traversal (V5) to be the three most reported weakness types across its
+    450 real advisories, which is why those appear here too. Inkwell is kept small on
+    purpose, so each class can be studied on its own before they are chained together.
+
 ## The classes
 
 | ID | Class | PIC reference | Covered by |

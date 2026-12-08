@@ -91,9 +91,16 @@ whole thing can be delivered as note content, with no manual console:
 
 No new code is injected *into* `isSafe`. A built-in it quietly relies on is swapped out
 underneath it. The check still exists and still runs; it just no longer does anything.
-This is the Discord chain from the PIC (CoinDef), where the attacker redefined
-`RegExp.prototype.test` and `Array.prototype.join` so a privileged check behaved
-differently, reaching RCE without ever calling a dangerous function directly.
+
+This is the Discord chain from the PIC (CoinDef), and the real attack had an extra step
+before the pollution. The attacker started from an XSS flaw on a trusted partner site,
+then used a separate navigation bug, CVE-2020-15174, to redirect the whole window into
+Discord's own privileged, `contextIsolation`-disabled page. Only once their code was
+running in that shared context did they redefine `RegExp.prototype.test` and
+`Array.prototype.join`, so a privileged Discord module built the wrong operating-system
+command and ran it, reaching RCE without ever calling a dangerous function directly. The
+navigation redirect is what delivered the attacker's code into the shared context, the
+same role our opt-in legacy window plays in this example.
 
 ## Fix
 
