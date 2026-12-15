@@ -7,31 +7,68 @@ hide:
 
 # How Electron Works, and How It Breaks
 
-<p class="ink-tagline">A hands-on tutorial that builds Electron up from first principles and then takes it apart, grounded in one small, <em>deliberately vulnerable</em> notes app called Inkwell.</p>
+<p class="ink-tagline">The desktop apps you use every day, VS Code, Slack, Discord and Teams, are not native programs. They are web pages bundled with a browser and full access to your files and your shell. That single design choice can turn an ordinary web bug into code running on your machine. This is a hands-on tour of exactly how, built on one small app you get to break, and then fix, yourself.</p>
 
 [Start the tutorial](01-what-is-electron.md){ .md-button .md-button--primary }
-[Browse the vulnerabilities](vulns/index.md){ .md-button }
+[Jump to the attacks](vulns/index.md){ .md-button }
+
+</div>
+
+## One note. One command. No warning.
+
+Open a shared study note in the app this tutorial builds, and with the wrong (and very
+common) configuration, that note can quietly run a command on your computer, from plain
+text alone. No download, no prompt, no exploit kit. That is not a quirk of one app. It is
+the shape of an entire family of Electron bugs that has produced real one-click
+remote-code-execution flaws in software used by millions.
+
+By the end of this tutorial you will have triggered that attack with your own hands,
+followed every process it hops through, and closed it.
+
+## What you will walk away with
+
+<div class="grid cards" markdown>
+
+-   :material-brain: **A real mental model**
+
+    ---
+
+    How Electron actually works under the hood: the main and renderer processes, the
+    preload bridge, context isolation, and the handful of flags that hold the whole
+    security model together.
+
+-   :material-hammer-wrench: **Something you built**
+
+    ---
+
+    A complete Electron notes app, assembled from an empty folder one feature at a time,
+    so the architecture is yours, not a black box.
+
+-   :material-sword-cross: **Eight attacks, exploited and fixed**
+
+    ---
+
+    Eight vulnerability classes, each drawn from a documented real-world CVE, that you
+    exploit safely and then patch, so you understand both the break and the repair.
+
+-   :material-eye-outline: **An attacker's eye**
+
+    ---
+
+    The instinct to look at any Electron app and spot the small, innocent-looking
+    decisions that let a web bug escalate to remote code execution.
 
 </div>
 
 !!! danger "Intentionally vulnerable software"
-    Inkwell is for education and research only. It contains real, exploitable
-    flaws on purpose. **Do not use it for real notes, and do not deploy it.**
-    Every intentional flaw is marked in the source with a `// VULN: <ID>` comment
-    and listed in [`VULNERABILITIES.md`](https://github.com/Dan1e1B/Inkwell/blob/main/VULNERABILITIES.md).
-
-## Who this is for
-
-Developers and security students who know some JavaScript but have never looked
-inside Electron. No prior desktop-app or security experience is assumed; every
-idea is introduced from scratch, one step at a time. By the end you will know how
-the main/renderer split works, why a web bug in a desktop app can become remote
-code execution, and what each of Electron's security settings actually protects
-against.
+    The app in this tutorial, Inkwell, contains real, exploitable flaws on purpose.
+    **Do not use it for real notes, and do not deploy it.** Every flaw is marked in the
+    source with a `// VULN: <ID>` comment, and every exploit here is a harmless
+    proof-of-concept that only writes a marker file or pops an alert.
 
 ## How it is organised
 
-The tutorial has three parts.
+Three parts, meant to be read in order: learn how it works, build it, then break it.
 
 <div class="grid cards" markdown>
 
@@ -39,8 +76,8 @@ The tutorial has three parts.
 
     ---
 
-    What the framework is, how its processes talk, and what the preload bridge
-    and the security flags do. No attacks yet, just the mental model you need.
+    What the framework is, how its processes talk, and what the preload bridge and the
+    security flags do. The mental model, before any attacks.
 
     [:octicons-arrow-right-24: Start here](01-what-is-electron.md)
 
@@ -48,8 +85,8 @@ The tutorial has three parts.
 
     ---
 
-    Build Inkwell from an empty folder to the finished app, one feature at a time,
-    with a note flagged each time a vulnerability is introduced.
+    Build Inkwell from an empty folder to the finished app, one feature at a time, with a
+    flag raised each time a vulnerability sneaks in.
 
     [:octicons-arrow-right-24: Start building](build/index.md)
 
@@ -57,18 +94,17 @@ The tutorial has three parts.
 
     ---
 
-    One post per vulnerability class, each following the same rhythm:
-    **vulnerable code → exploit → why it works → fix → how tools see it.**
+    One post per vulnerability class: vulnerable code, a live exploit, why it works, the
+    fix, and how real detection tools catch it.
 
-    [:octicons-arrow-right-24: See the classes](vulns/index.md)
+    [:octicons-arrow-right-24: See the attacks](vulns/index.md)
 
 </div>
 
-## The vulnerability classes
+## The eight ways it breaks
 
-These map one-to-one onto the taxonomy in the PIC2 report *"A Dataset and
-Taxonomy of Vulnerable Electron Applications"*. The same names and classes are
-used throughout.
+Every class below is grounded in the PIC2 study of real Electron vulnerabilities, and
+each one has its own walkthrough with a working, benign exploit.
 
 | ID | Class | Real-world shape |
 |----|-------|------------------|
@@ -81,7 +117,7 @@ used throughout.
 | [V7](vulns/07-insecure-configuration.md) | Insecure `BrowserWindow` configuration | (none) |
 | [V8](vulns/08-prototype-pollution.md) | Prototype pollution bypassing context isolation | Discord (CoinDef) |
 
-## Run the app first
+## Run it while you read
 
 ```bash
 git clone https://github.com/Dan1e1B/Inkwell
@@ -90,4 +126,4 @@ npm install
 npm start
 ```
 
-Then start with [What is Electron?](01-what-is-electron.md).
+Then open [What is Electron?](01-what-is-electron.md) and start breaking things.
