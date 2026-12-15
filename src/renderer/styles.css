@@ -307,11 +307,20 @@ html, body {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
+/* text buttons size to their label and stay on one line */
+#legacy-preview-btn,
 .export-pdf-btn {
   width: auto;
   padding: 0 10px;
+  white-space: nowrap;
 }
 
+/* keep the two text buttons clearly separated from each other */
+.export-pdf-btn {
+  margin-left: 8px;
+}
+
+#legacy-preview-btn:hover,
 .export-pdf-btn:hover {
   background: var(--accent-soft);
   color: var(--accent);
